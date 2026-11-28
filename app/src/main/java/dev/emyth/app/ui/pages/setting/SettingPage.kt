@@ -469,11 +469,11 @@ private fun SettingSearchBar(navController: Navigator) {
     var query by remember { mutableStateOf("") }
     val entries = remember {
         listOf(
-            SearchEntry("显示设置", listOf("显示", "外观", "主题", "颜色", "壁纸", "气泡", "头像", "玻璃", "模糊"), { navController.navigate(Screen.SettingDisplay) }),
+            SearchEntry("显示设置", listOf("显示", "外观", "主题", "颜色", "壁纸", "气泡", "头像", "玻璃", "模糊", "思考链"), { navController.navigate(Screen.SettingDisplay) }),
             SearchEntry("插件管理", listOf("插件", "plugin", "导入"), { navController.navigate(Screen.SettingPlugins) }),
             SearchEntry("语音收藏", listOf("语音收藏", "收藏", "回听", "语音"), { navController.navigate(Screen.VoiceFavorite) }),
             SearchEntry("安全设置", listOf("安全", "工具确认", "自动批准", "拦截", "权限"), { navController.navigate(Screen.SettingSecurity) }),
-            SearchEntry("助手", listOf("助手", "assistant", "人设", "本地工具"), { navController.navigate(Screen.Assistant) }),
+            SearchEntry("助手", listOf("助手", "assistant", "人设", "本地工具", "撤回", "引用", "思考链"), { navController.navigate(Screen.Assistant) }),
             SearchEntry("扩展", listOf("扩展", "extension"), { navController.navigate(Screen.Extensions) }),
             SearchEntry("默认模型", listOf("模型", "model", "默认模型"), { navController.navigate(Screen.SettingModels) }),
             SearchEntry("供应商", listOf("供应商", "provider", "api", "key", "接口", "模型服务"), { navController.navigate(Screen.SettingProvider) }),
@@ -481,7 +481,7 @@ private fun SettingSearchBar(navController: Navigator) {
             SearchEntry("语音服务", listOf("语音", "tts", "朗读", "说话", "合成", "声音"), { navController.navigate(Screen.SettingSpeech) }),
             SearchEntry("MCP", listOf("mcp", "工具"), { navController.navigate(Screen.SettingMcp) }),
             SearchEntry("Web 服务器", listOf("web", "服务器", "网页", "局域网"), { navController.navigate(Screen.SettingWeb) }),
-            SearchEntry("系统工具", listOf("系统工具", "位置", "通知", "日历", "闹钟", "工具", "定位"), { navController.navigate(Screen.SettingSystemTools) }),
+            SearchEntry("系统工具", listOf("系统工具", "位置", "通知", "日历", "闹钟", "工具", "定位", "灵动岛", "截屏", "查岗", "拉回"), { navController.navigate(Screen.SettingSystemTools) }),
             SearchEntry("语音唤醒", listOf("唤醒", "唤醒词", "语音唤醒"), { navController.navigate(Screen.SettingVoiceWake) }),
             SearchEntry("主动消息", listOf("主动消息", "主动发消息", "主动"), { navController.navigate(Screen.SettingProactiveMessage) }),
             SearchEntry("微信 Bot", listOf("微信", "weixin", "bot", "机器人", "微信机器人"), { navController.navigate(Screen.SettingWeixinBot) }),
