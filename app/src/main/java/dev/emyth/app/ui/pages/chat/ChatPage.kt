@@ -643,6 +643,9 @@ private fun ChatPageContent(
                         vm.deleteMessage(it)
                     }
                 },
+                onRecall = {
+                    vm.recallMessage(it)
+                },
                 onUpdateMessage = { newNode ->
                     vm.updateConversation(
                         conversation.copy(

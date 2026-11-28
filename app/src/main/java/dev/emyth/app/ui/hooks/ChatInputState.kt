@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.ui.humanThoughtPart
 import kotlin.uuid.Uuid
 
 class ChatInputState {
@@ -20,11 +21,15 @@ class ChatInputState {
     var messageContent by mutableStateOf(listOf<UIMessagePart>())
     var editingMessage by mutableStateOf<Uuid?>(null)
     var quoteText by mutableStateOf<String?>(null)
+    val humanThoughtContent = TextFieldState()
+    var humanThoughtExpanded by mutableStateOf(false)
     private var editingParts: List<UIMessagePart>? = null
     private var editingAttachmentUrls: Set<String> = emptySet()
 
     fun clearInput() {
         textContent.setTextAndPlaceCursorAtEnd("")
+        humanThoughtContent.setTextAndPlaceCursorAtEnd("")
+        humanThoughtExpanded = false
         messageContent = emptyList()
         editingMessage = null
         editingParts = null
@@ -68,7 +73,7 @@ class ChatInputState {
         val text = quoteText?.let { quote ->
             if (quote.isBlank()) rawText else "> $quote\n\n$rawText"
         } ?: rawText
-        if (isEditing()) {
+        val body = if (isEditing()) {
             val originalParts = editingParts
             if (originalParts != null) {
                 val editedTextIndex = originalParts.indexOfLast { it is UIMessagePart.Text }
@@ -95,11 +100,15 @@ class ChatInputState {
                 }
                 // Newly added attachments are appended in insertion order.
                 merged.addAll(remainingAttachments)
-                return merged
+                merged
+            } else {
+                if (text.isBlank()) messageContent else listOf(UIMessagePart.Text(text)) + messageContent
             }
-            return if (text.isBlank()) messageContent else listOf(UIMessagePart.Text(text)) + messageContent
+        } else {
+            listOf(UIMessagePart.Text(text)) + messageContent
         }
-        return listOf(UIMessagePart.Text(text)) + messageContent
+        val thought = humanThoughtContent.text.toString()
+        return if (thought.isBlank()) body else listOf(humanThoughtPart(thought)) + body
     }
 
     fun isEmpty(): Boolean {

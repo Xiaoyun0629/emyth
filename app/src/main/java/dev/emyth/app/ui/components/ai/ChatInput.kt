@@ -855,6 +855,8 @@ private fun TextInputRow(
             }
         }
 
+        HumanThoughtInput(state)
+
         var isFocused by remember { mutableStateOf(false) }
         var isFullScreen by remember { mutableStateOf(false) }
         val receiveContentListener = remember(

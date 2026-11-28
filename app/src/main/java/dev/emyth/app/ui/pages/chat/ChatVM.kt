@@ -214,6 +214,12 @@ class ChatVM(
         }
     }
 
+    fun recallMessage(message: UIMessage) {
+        viewModelScope.launch {
+            chatService.recallMessageById(_conversationId, message.id)
+        }
+    }
+
     fun showDeleteBlockedWhileGeneratingError() {
         chatService.addError(
             error = IllegalStateException("请先停止生成再删除消息"),

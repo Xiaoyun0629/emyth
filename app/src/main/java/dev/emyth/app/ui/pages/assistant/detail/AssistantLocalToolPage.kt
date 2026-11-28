@@ -310,6 +310,40 @@ private fun AssistantLocalToolContent(
                 }
             )
             item(
+                headlineContent = { Text("撤回消息") },
+                supportingContent = { Text("让 AI 撤回自己最近的回复") },
+                trailingContent = {
+                    Switch(
+                        checked = assistant.localTools.contains(LocalToolOption.MessageRecall),
+                        onCheckedChange = {
+                            val newLocalTools = if (it) {
+                                assistant.localTools + LocalToolOption.MessageRecall
+                            } else {
+                                assistant.localTools - LocalToolOption.MessageRecall
+                            }
+                            onUpdate(assistant.copy(localTools = newLocalTools))
+                        }
+                    )
+                }
+            )
+            item(
+                headlineContent = { Text("引用消息") },
+                supportingContent = { Text("让 AI 引用本对话最近一条消息的正文") },
+                trailingContent = {
+                    Switch(
+                        checked = assistant.localTools.contains(LocalToolOption.MessageQuote),
+                        onCheckedChange = {
+                            val newLocalTools = if (it) {
+                                assistant.localTools + LocalToolOption.MessageQuote
+                            } else {
+                                assistant.localTools - LocalToolOption.MessageQuote
+                            }
+                            onUpdate(assistant.copy(localTools = newLocalTools))
+                        }
+                    )
+                }
+            )
+            item(
                 headlineContent = { Text("生图") },
                 supportingContent = {
                     Column {

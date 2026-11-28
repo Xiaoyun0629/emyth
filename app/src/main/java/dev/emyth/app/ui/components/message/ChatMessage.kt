@@ -115,6 +115,7 @@ import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessageAnnotation
 import me.rerere.ai.ui.UIMessagePart
 import me.rerere.ai.ui.isEmptyUIMessage
+import me.rerere.ai.ui.recallPresentation
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.File02
 import me.rerere.hugeicons.stroke.MusicNote03
@@ -251,6 +252,7 @@ fun ChatMessage(
     onEdit: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
+    onRecall: () -> Unit = {},
     onUpdate: (MessageNode) -> Unit,
     isFavorite: Boolean = false,
     onToggleFavorite: (() -> Unit)? = null,
@@ -262,7 +264,7 @@ fun ChatMessage(
     onToolAnswer: ((toolCallId: String, answer: String) -> Unit)? = null,
     onQuote: (String) -> Unit = {},
 ) {
-    val message = node.messages[node.selectIndex]
+    val message = node.messages[node.selectIndex].recallPresentation()
     val settings = LocalDisplaySettings.current
     val textStyle = LocalTextStyle.current.copy(
         fontSize = LocalTextStyle.current.fontSize * settings.fontSizeRatio,
@@ -371,6 +373,7 @@ fun ChatMessage(
             message = message,
             onEdit = onEdit,
             onDelete = onDelete,
+            onRecall = onRecall,
             onShare = onShare,
             onFork = onFork,
             model = model,

@@ -38,6 +38,9 @@ import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.ui.toText
+import dev.emyth.app.service.ChatService
+import kotlin.uuid.Uuid
 import dev.emyth.app.data.event.AppEvent
 import dev.emyth.app.data.ai.mcp.McpCommonOptions
 import dev.emyth.app.data.ai.mcp.McpManager
@@ -193,6 +196,20 @@ sealed class LocalToolOption {
     @Serializable
     @SerialName("island")
     data object Island : LocalToolOption()
+
+    /**
+     * 撤回消息. 开启后注册 orbis_recall_message 工具, AI 可撤回自己最近 20 条回复中的一条.
+     */
+    @Serializable
+    @SerialName("message_recall")
+    data object MessageRecall : LocalToolOption()
+
+    /**
+     * 引用消息. 开启后注册 orbis_quote_message 工具, AI 可引用本对话最近一条消息的正文.
+     */
+    @Serializable
+    @SerialName("message_quote")
+    data object MessageQuote : LocalToolOption()
 }
  
 class LocalTools(
@@ -574,6 +591,79 @@ class LocalTools(
                 put("success", true)
             }.toString()))
         }
+    )
+
+    /**
+     * AI 撤回自己最近的一条回复（recent_index 从 1 开始）。由 ChatService 传入当前会话 id。
+     */
+    private fun createMessageRecallTool(conversationId: String) = Tool(
+        name = "orbis_recall_message",
+        description = "撤回本对话最近 20 条 AI 回复中的一条。recent_index=1 是上一条 AI 回复，2 是再上一条；人类消息和纯工具步骤不计数。只可撤回自己的回复，不能撤回人类消息。人类只看到撤回提示；你仍可看到原文。不要在回复中复述被撤回的原文。工具仅返回 success。",
+        parameters = {
+            InputSchema.Obj(
+                properties = buildJsonObject {
+                    put("recent_index", buildJsonObject {
+                        put("type", "integer")
+                        put("minimum", 1)
+                        put("maximum", 20)
+                    })
+                },
+                required = listOf("recent_index")
+            )
+        },
+        execute = { args ->
+            val success = try {
+                val obj = args as? JsonObject
+                val index = (obj?.get("recent_index") as? JsonPrimitive)?.takeIf { p -> !p.isString }?.intOrNull
+                if (obj?.keys != setOf("recent_index") || index == null || index !in 1..20) {
+                    false
+                } else {
+                    runCatching { Uuid.parse(conversationId) }.getOrNull()?.let { cid ->
+                        getKoin().get<ChatService>().recallMessage(cid, index)
+                    } ?: false
+                }
+            } catch (_: Exception) {
+                false
+            }
+            listOf(UIMessagePart.Text(buildJsonObject { put("success", success) }.toString()))
+        },
+    )
+
+    /**
+     * AI 引用本对话最近一条消息的正文（recent_index 从 1 开始）。返回正文文本，AI 用 > 格式引用。
+     */
+    private fun createQuoteMessageTool(conversationId: String) = Tool(
+        name = "orbis_quote_message",
+        description = "引用本对话最近一条消息的正文。recent_index=1 是上一条消息，2 是再上一条。返回该消息的正文文本，你可以在回复开头用「> 加空格加正文」的格式引用它。只读，不修改任何消息。",
+        parameters = {
+            InputSchema.Obj(
+                properties = buildJsonObject {
+                    put("recent_index", buildJsonObject {
+                        put("type", "integer")
+                        put("minimum", 1)
+                        put("maximum", 20)
+                    })
+                },
+                required = listOf("recent_index")
+            )
+        },
+        execute = { args ->
+            val text = try {
+                val obj = args as? JsonObject
+                val index = (obj?.get("recent_index") as? JsonPrimitive)?.takeIf { p -> !p.isString }?.intOrNull
+                if (obj?.keys != setOf("recent_index") || index == null || index !in 1..20) {
+                    "（参数错误）"
+                } else {
+                    val cid = runCatching { Uuid.parse(conversationId) }.getOrNull()
+                    val msgs = cid?.let { getKoin().get<ChatService>().getConversationFlow(it).value.currentMessages }
+                        ?.takeLast(20)?.reversed() ?: emptyList()
+                    msgs.getOrNull(index - 1)?.toText()?.trim()?.takeIf { it.isNotBlank() } ?: "（没有可引用的正文）"
+                }
+            } catch (_: Exception) {
+                "（引用失败）"
+            }
+            listOf(UIMessagePart.Text(text))
+        },
     )
 
     val webFetchTool by lazy {
@@ -1784,6 +1874,12 @@ class LocalTools(
         if (options.contains(LocalToolOption.Island)) {
             tools.add(createShowIslandTool())
             tools.add(createSetIslandPullBackTool())
+        }
+        if (options.contains(LocalToolOption.MessageRecall) && conversationId != null) {
+            tools.add(createMessageRecallTool(conversationId))
+        }
+        if (options.contains(LocalToolOption.MessageQuote) && conversationId != null) {
+            tools.add(createQuoteMessageTool(conversationId))
         }
         if (options.contains(LocalToolOption.Ssh)) {
             tools.add(dev.emyth.app.data.ai.tools.local.sshExecTool(context))

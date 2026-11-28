@@ -51,6 +51,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import me.rerere.ai.ui.UIMessagePart
+import androidx.compose.ui.platform.ComposeView
+import dev.emyth.app.ui.theme.RikkahubTheme
+import dev.emyth.app.ui.components.ai.IslandChatContent
 import org.koin.java.KoinJavaComponent.getKoin
 import kotlin.uuid.Uuid
 
@@ -109,16 +112,11 @@ class IslandService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     // 聊天浮窗
-    private var chatOverlayView: LinearLayout? = null
-    private var chatLog: TextView? = null
-    private var chatInput: EditText? = null
-    private var chatConversationId: Uuid? = null
-    private var watchingGeneration = false
+    private var chatOverlayView: View? = null
 
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        watchGeneration()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -312,151 +310,30 @@ class IslandService : Service() {
 
     private fun showChatOverlay() {
         if (chatOverlayView != null) return
-
-        val cardBg = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            setColor(0xFF1C1C1E.toInt())
-            cornerRadius = dp(20).toFloat()
-        }
-        val inputBg = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            setColor(0xFF2C2C2E.toInt())
-            cornerRadius = dp(10).toFloat()
-        }
-
-        val log = TextView(this).apply {
-            text = ""
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-        }
-        chatLog = log
-
-        val input = EditText(this).apply {
-            setTextColor(Color.WHITE)
-            setHintTextColor(0xFF888888.toInt())
-            hint = "跟 AI 说点什么…"
-            textSize = 14f
-            background = inputBg
-            setPadding(dp(12), dp(6), dp(12), dp(6))
-            setSingleLine(true)
-        }
-        chatInput = input
-
-        val sendBtn = Button(this).apply {
-            text = "发送"
-            setOnClickListener { sendChatMessage() }
-        }
-
-        val topBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            val close = Button(this@IslandService).apply {
-                text = "\u00d7"
-                setOnClickListener { removeChatOverlay() }
+        val composeView = ComposeView(this).apply {
+            setContent {
+                RikkahubTheme {
+                    IslandChatContent(onClose = { removeChatOverlay() })
+                }
             }
-            addView(close, LinearLayout.LayoutParams(dp(44), dp(40)))
-            val title = TextView(this@IslandService).apply {
-                text = "AI 聊天"
-                setTextColor(Color.WHITE)
-                textSize = 16f
-                gravity = Gravity.CENTER
-            }
-            addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
-
-        val inputBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(input, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(sendBtn, LinearLayout.LayoutParams(dp(64), dp(44)))
-        }
-
-        val scroll = ScrollView(this).apply {
-            addView(log, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
-        }
-
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundDrawable(cardBg)
-            setPadding(dp(12), dp(8), dp(12), dp(12))
-            addView(topBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44)))
-            addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-            addView(inputBar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52)))
-        }
-        chatOverlayView = container
-
+        chatOverlayView = composeView
         val params = WindowManager.LayoutParams(
-            dp(320),
-            dp(440),
+            dp(340),
+            dp(500),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         )
         params.gravity = Gravity.CENTER
-        windowManager.addView(container, params)
+        windowManager.addView(composeView, params)
     }
 
     private fun removeChatOverlay() {
         chatOverlayView?.let { runCatching { windowManager.removeView(it) } }
         chatOverlayView = null
-        chatLog = null
-        chatInput = null
     }
 
-    private fun sendChatMessage() {
-        val input = chatInput ?: return
-        val log = chatLog ?: return
-        val text = input.text?.toString()?.trim().orEmpty()
-        if (text.isBlank()) return
-        input.text = null
-        appendChatLog(log, "我", text)
-        scope.launch {
-            runCatching {
-                val chatService = getKoin().get<ChatService>()
-                val settingsStore = getKoin().get<SettingsStore>()
-                val conversationRepo = getKoin().get<ConversationRepository>()
-                val settings = settingsStore.settingsFlow.first()
-                val assistant = settings.getCurrentAssistant()
-                val recent = conversationRepo.getRecentConversations(assistant.id, 1)
-                val conversationId = recent.firstOrNull()?.id ?: run {
-                    val newId = Uuid.random()
-                    conversationRepo.insertConversation(Conversation.ofId(newId, assistant.id))
-                    newId
-                }
-                chatConversationId = conversationId
-                chatService.sendMessage(conversationId, listOf(UIMessagePart.Text(text)), true)
-            }
-        }
-    }
 
-    private fun appendChatLog(log: TextView, who: String, text: String) {
-        val prefix = when (who) {
-            "我" -> "\n我："
-            else -> "\nAI："
-        }
-        handler.post { log.append(prefix + text) }
-    }
-
-    private fun watchGeneration() {
-        if (watchingGeneration) return
-        watchingGeneration = true
-        scope.launch {
-            runCatching {
-                val chatService = getKoin().get<ChatService>()
-                val conversationRepo = getKoin().get<ConversationRepository>()
-                chatService.generationDoneFlow.collect { conversationId ->
-                    if (chatConversationId != conversationId) return@collect
-                    val conversation = conversationRepo.getConversationById(conversationId) ?: return@collect
-                    val lastAssistant = conversation.messageNodes
-                        .flatMap { it.messages }
-                        .lastOrNull { it.role == me.rerere.ai.core.MessageRole.ASSISTANT }
-                    val reply = lastAssistant?.toText()?.trim().orEmpty()
-                    val log = chatLog ?: return@collect
-                    if (reply.isNotBlank()) appendChatLog(log, "AI", reply)
-                }
-            }
-        }
-    }
 }

@@ -22,6 +22,7 @@ import kotlinx.serialization.json.put
 import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessagePart
+import dev.emyth.app.data.ai.transformers.OcrTransformer
 import dev.emyth.app.service.ActionLogEntry
 import dev.emyth.app.service.RikkaAccessibilityService
 import java.io.File
@@ -127,6 +128,12 @@ fun takeScreenshotTool(context: Context): Tool = Tool(
         val parts = mutableListOf<UIMessagePart>()
         outcome.jsonObject["file_path"]?.jsonPrimitive?.contentOrNull?.let { fp ->
             parts.add(UIMessagePart.Image(url = "file://$fp"))
+            val ocrText = runCatching {
+                OcrTransformer.performOcr(UIMessagePart.Image(url = "file://$fp"))
+            }.getOrNull() ?: ""
+            if (ocrText.isNotBlank()) {
+                parts.add(UIMessagePart.Text("【屏幕内容 OCR】\n$ocrText"))
+            }
         }
         parts.add(UIMessagePart.Text(outcome.toString()))
         parts

@@ -82,6 +82,8 @@ import dev.emyth.app.plugin.loader.PluginLoader
 import dev.emyth.app.plugin.provider.PluginToolProvider
 import dev.emyth.app.data.ai.transformers.Base64ImageToLocalFileTransformer
 import dev.emyth.app.data.ai.transformers.DocumentAsPromptTransformer
+import dev.emyth.app.data.ai.transformers.HumanThoughtTransformer
+import dev.emyth.app.data.ai.transformers.RecallTransformer
 import dev.emyth.app.data.ai.transformers.OcrTransformer
 import dev.emyth.app.data.ai.transformers.PlaceholderTransformer
 import dev.emyth.app.data.ai.transformers.PromptInjectionTransformer
@@ -141,6 +143,8 @@ private val inputTransformers by lazy {
         DocumentAsPromptTransformer,
         OcrTransformer,
         VoiceMessageTransformer,
+        HumanThoughtTransformer,
+        RecallTransformer,
     )
 }
 
@@ -1613,6 +1617,46 @@ addAll(localTools.getTools(assistant.localTools, dev.emyth.app.data.ai.tools.Too
     fun updateConversationState(conversationId: Uuid, update: (Conversation) -> Conversation) {
         val current = getConversationFlow(conversationId).value
         updateConversation(conversationId, update(current))
+    }
+
+    /**
+     * 撤回本对话最近一条 AI 回复（recentIndex 从 1 开始，1=上一条）。
+     * 只标记 orbisRecalled；展示层用 recallPresentation 替换成提示，模型输入用 recallModelInput 保留原文。
+     */
+    fun recallMessage(conversationId: Uuid, recentIndex: Int): Boolean {
+        if (recentIndex !in 1..20) return false
+        val conversation = getConversationFlow(conversationId).value
+        val recallable = conversation.currentMessages.filter {
+            it.role == MessageRole.ASSISTANT &&
+                it.parts.any { p -> p is UIMessagePart.Text && p.text.isNotBlank() }
+        }.takeLast(20).reversed()
+        val target = recallable.getOrNull(recentIndex - 1) ?: return false
+        if (target.orbisRecalled) return false
+        updateConversationState(conversationId) { c ->
+            c.copy(messageNodes = c.messageNodes.map { node ->
+                node.copy(messages = node.messages.map { msg ->
+                    if (msg.id == target.id) msg.copy(orbisRecalled = true) else msg
+                })
+            })
+        }
+        return true
+    }
+
+    /**
+     * 按消息 id 撤回（人类撤回自己的消息 / 撤回指定回复）。只标记 orbisRecalled。
+     */
+    fun recallMessageById(conversationId: Uuid, messageId: Uuid): Boolean {
+        val conversation = getConversationFlow(conversationId).value
+        val target = conversation.currentMessages.find { it.id == messageId } ?: return false
+        if (target.orbisRecalled) return false
+        updateConversationState(conversationId) { c ->
+            c.copy(messageNodes = c.messageNodes.map { node ->
+                node.copy(messages = node.messages.map { msg ->
+                    if (msg.id == messageId) msg.copy(orbisRecalled = true) else msg
+                })
+            })
+        }
+        return true
     }
 
     /**

@@ -33,7 +33,10 @@ data class UIMessage(
     val finishedAt: LocalDateTime? = null,
     val modelId: Uuid? = null,
     val usage: TokenUsage? = null,
-    val translation: String? = null
+    val translation: String? = null,
+    val orbisRecalled: Boolean = false,
+    val orbisQuoteRecalled: Boolean = false,
+    val orbisQuote: OrbisMessageQuote? = null,
 ) {
     private fun appendChunk(chunk: MessageChunk): UIMessage {
         val choice = chunk.choices.getOrNull(0)
