@@ -929,7 +929,9 @@ class ChatService(
             if (!settings.islandEnabled) return
             val conversation = conversationRepo.getConversationById(conversationId)
                 ?: getConversationFlow(conversationId).value
-            val lastAssistant = conversation.messageNodes.lastOrNull { it.role == me.rerere.ai.ui.MessageRole.ASSISTANT }
+            val lastAssistant = conversation.messageNodes
+                .flatMap { it.messages }
+                .lastOrNull { it.role == MessageRole.ASSISTANT }
             val replyText = lastAssistant?.toText()?.trim().orEmpty()
             if (replyText.isNotBlank()) {
                 dev.emyth.app.data.service.IslandPrefs.setLastReply(context, replyText)

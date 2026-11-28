@@ -52,6 +52,7 @@ import org.koin.java.KoinJavaComponent.getKoin
 import dev.emyth.app.data.datastore.getSelectedTTSProvider
 import dev.emyth.app.data.wake.VoiceWakeStore
 import dev.emyth.app.data.service.IslandService
+import dev.emyth.app.data.service.IslandPrefs
 import dev.emyth.app.data.model.Lorebook
 import dev.emyth.app.data.model.PromptInjection
 import kotlinx.coroutines.flow.toList
