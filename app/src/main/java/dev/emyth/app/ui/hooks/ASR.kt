@@ -27,6 +27,7 @@ import me.rerere.asr.providers.MiMoASRController
 import me.rerere.asr.providers.OpenAIRealtimeASRController
 import me.rerere.asr.providers.SiliconFlowASRController
 import me.rerere.asr.providers.VolcengineASRController
+import me.rerere.asr.providers.DeepSeekASRController
 import dev.emyth.app.data.datastore.SettingsStore
 import dev.emyth.app.data.datastore.getSelectedASRProvider
 import okhttp3.OkHttpClient
@@ -213,6 +214,14 @@ internal class CustomAsrStateImpl(
                         return null
                     }
                     MiMoASRController(context, httpClient, provider)
+                }
+
+                is ASRProviderSetting.DeepSeek -> {
+                    if (provider.apiKey.isBlank()) {
+                        Log.w(ASR_TAG, "createController: DeepSeek apiKey 为空")
+                        return null
+                    }
+                    DeepSeekASRController(context, httpClient, provider)
                 }
             }
         } catch (e: Exception) {

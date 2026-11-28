@@ -49,6 +49,8 @@ import dev.emyth.app.utils.writeClipboardText
 import org.koin.java.KoinJavaComponent.getKoin
 import dev.emyth.app.data.datastore.getSelectedTTSProvider
 import dev.emyth.app.data.wake.VoiceWakeStore
+import dev.emyth.app.data.model.Lorebook
+import dev.emyth.app.data.model.PromptInjection
 import kotlinx.coroutines.flow.toList
 import me.rerere.tts.provider.TTSManager
 import me.rerere.tts.model.TTSRequest
@@ -687,13 +689,13 @@ class LocalTools(
     private fun createConfigureTool() = Tool(
         name = "configure",
         needsApproval = true,
-        description = "全局配置工具。target=mcp 配置MCP服务器(action=add/remove/list)；target=switch 读写布尔开关；target=string 读写字符串字段；target=number 读写数字字段；target=provider 管理AI供应商(action=add 新增:name+url(baseUrl)+token(apiKey)+type(openai/google/claude)；remove 删除:name；edit 修改:name+key(apiKey/baseUrl/name)+value；list 列出)。均用 action=list 看可选内容。",
+        description = "全局配置工具。target=mcp 配置MCP服务器(action=add/remove/list)；target=switch 读写布尔开关；target=string 读写字符串字段；target=number 读写数字字段；target=provider 管理AI供应商(action=add 新增:name+url(baseUrl)+token(apiKey)+type(openai/google/claude)；remove 删除:name；edit 修改:name+key(apiKey/baseUrl/name)+value；list 列出)。target=lorebook 管理世界书(action=add 新增:name+content+keywords(逗号分隔,可选)+description(可选)+constantActive(可选true/false)；remove 删:name；edit 改:name+key(name/enabled/content/keywords)+value；list 列)；target=modeinjection 管理模式注入(action=add 新增:name+content；remove 删:name；edit 改:name+key(name/enabled/content)+value；list 列)。均用 action=list 看可选内容。",
         parameters = {
             InputSchema.Obj(
                 properties = buildJsonObject {
                     put("target", buildJsonObject {
                         put("type", "string")
-                        put("description", "配置目标：mcp(默认)/switch/string/number")
+                        put("description", "配置目标：mcp(默认)/switch/string/number/provider/tts/asr/lorebook/modeinjection")
                     })
                     put("action", buildJsonObject {
                         put("type", "string")
@@ -1102,6 +1104,7 @@ class LocalTools(
                                 is ASRProviderSetting.SiliconFlow -> p.baseUrl
                                 is ASRProviderSetting.Volcengine -> p.websocketUrl
                                 is ASRProviderSetting.MiMo -> p.baseUrl
+                                is ASRProviderSetting.DeepSeek -> p.baseUrl
                             }
                             "- ${p.name} → $url"
                         }
@@ -1120,7 +1123,8 @@ class LocalTools(
                             "siliconflow" -> ASRProviderSetting.SiliconFlow(name = name, apiKey = apiKey, baseUrl = baseUrl.ifBlank { "https://api.siliconflow.cn/v1/audio/transcriptions" })
                             "volcengine" -> ASRProviderSetting.Volcengine(name = name, apiKey = apiKey, websocketUrl = baseUrl.ifBlank { "wss://openspeech.bytedance.com/api/v3/sauc/bigmodel" })
                             "mimo" -> ASRProviderSetting.MiMo(name = name, apiKey = apiKey, baseUrl = baseUrl.ifBlank { "https://api.xiaomimimo.com/v1" })
-                            else -> return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"未知 ASR 类型 $type，可选 openai_realtime/siliconflow/volcengine/mimo"}"""))
+                            "deepseek" -> ASRProviderSetting.DeepSeek(name = name, apiKey = apiKey, baseUrl = baseUrl.ifBlank { "https://api.deepseek.com/v1/tools/asr" })
+                            else -> return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"未知 ASR 类型 $type，可选 openai_realtime/siliconflow/volcengine/mimo/deepseek"}"""))
                         }
                         store.update { st -> st.copy(asrProviders = st.asrProviders.filterNot { it.name == name } + provider) }
                         listOf(UIMessagePart.Text("""{"success":true,"name":"$name","type":"$type"}"""))
@@ -1143,10 +1147,12 @@ class LocalTools(
                                 is ASRProviderSetting.SiliconFlow -> target.copy(apiKey = value)
                                 is ASRProviderSetting.Volcengine -> target.copy(apiKey = value)
                                 is ASRProviderSetting.MiMo -> target.copy(apiKey = value)
+                                is ASRProviderSetting.DeepSeek -> target.copy(apiKey = value)
                             }
                             "baseUrl" -> when (target) {
                                 is ASRProviderSetting.SiliconFlow -> target.copy(baseUrl = value)
                                 is ASRProviderSetting.MiMo -> target.copy(baseUrl = value)
+                                is ASRProviderSetting.DeepSeek -> target.copy(baseUrl = value)
                                 is ASRProviderSetting.OpenAIRealtime -> target.copy(websocketUrl = value)
                                 is ASRProviderSetting.Volcengine -> target.copy(websocketUrl = value)
                             }
@@ -1157,6 +1163,110 @@ class LocalTools(
                         listOf(UIMessagePart.Text("""{"success":true,"name":"${updated.name}","key":"$key"}"""))
                     }
                     else -> listOf(UIMessagePart.Text("asr 的 action 支持 list / add / remove / edit"))
+                }
+            }
+            if (target == "lorebook") {
+                val action = params["action"]?.jsonPrimitive?.contentOrNull ?: "list"
+                val store = getKoin().get<SettingsStore>()
+                return@Tool when (action) {
+                    "list" -> {
+                        val books = store.settingsFlow.value.lorebooks
+                        val info = if (books.isEmpty()) "未配置任何世界书"
+                        else books.joinToString("\n") { b ->
+                            val kws = b.entries.flatMap { it.keywords }.take(3).joinToString(",")
+                            "- ${b.name} (${b.entries.size} 条, ${if (b.enabled) "启用" else "停用"})" + if (kws.isNotEmpty()) " 关键词: $kws" else ""
+                        }
+                        listOf(UIMessagePart.Text(info))
+                    }
+                    "add" -> {
+                        val name = params["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                        val content = params["content"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                        if (name.isBlank() || content.isBlank()) {
+                            return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"name 和 content 不能为空"}"""))
+                        }
+                        val keywords = params["keywords"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                            .split(',', '，').map { it.trim() }.filter { it.isNotEmpty() }
+                        val constantActive = params["constantActive"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: false
+                        val description = params["description"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                        val entry = PromptInjection.RegexInjection(
+                            name = name,
+                            content = content,
+                            keywords = keywords,
+                            constantActive = constantActive,
+                        )
+                        val book = Lorebook(name = name, description = description, entries = listOf(entry))
+                        store.update { st -> st.copy(lorebooks = st.lorebooks.filterNot { it.name == name } + book) }
+                        listOf(UIMessagePart.Text("""{"success":true,"name":"$name"}"""))
+                    }
+                    "remove" -> {
+                        val name = params["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                        val count = store.settingsFlow.value.lorebooks.count { it.name == name }
+                        store.update { st -> st.copy(lorebooks = st.lorebooks.filterNot { it.name == name }) }
+                        listOf(UIMessagePart.Text("""{"success":true,"removed":$count}"""))
+                    }
+                    "edit" -> {
+                        val name = params["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                        val key = params["key"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                        val value = params["value"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                        val target = store.settingsFlow.value.lorebooks.firstOrNull { it.name == name }
+                            ?: return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"找不到世界书：$name"}"""))
+                        val updated = when (key) {
+                            "name" -> target.copy(name = value)
+                            "enabled" -> target.copy(enabled = value.toBooleanStrictOrNull() ?: target.enabled)
+                            "content" -> target.copy(entries = target.entries.map { it.copy(content = value) })
+                            "keywords" -> target.copy(entries = target.entries.map { it.copy(keywords = value.split(',', '，').map { k -> k.trim() }.filter { k -> k.isNotEmpty() }) })
+                            else -> return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"未知字段 $key，可改 name/enabled/content/keywords"}"""))
+                        }
+                        store.update { st -> st.copy(lorebooks = st.lorebooks.map { if (it.id == target.id) updated else it }) }
+                        listOf(UIMessagePart.Text("""{"success":true,"name":"${updated.name}","key":"$key"}"""))
+                    }
+                    else -> listOf(UIMessagePart.Text("lorebook 的 action 支持 list / add / remove / edit"))
+                }
+            }
+            if (target == "modeinjection") {
+                val action = params["action"]?.jsonPrimitive?.contentOrNull ?: "list"
+                val store = getKoin().get<SettingsStore>()
+                return@Tool when (action) {
+                    "list" -> {
+                        val mis = store.settingsFlow.value.modeInjections
+                        val info = if (mis.isEmpty()) "未配置任何模式注入"
+                        else mis.joinToString("\n") { m ->
+                            "- ${m.name} (${if (m.enabled) "启用" else "停用"})" + if (m.content.isNotBlank()) " content=${m.content.take(24)}..." else ""
+                        }
+                        listOf(UIMessagePart.Text(info))
+                    }
+                    "add" -> {
+                        val name = params["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                        val content = params["content"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                        if (name.isBlank() || content.isBlank()) {
+                            return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"name 和 content 不能为空"}"""))
+                        }
+                        val mi = PromptInjection.ModeInjection(name = name, content = content)
+                        store.update { st -> st.copy(modeInjections = st.modeInjections.filterNot { it.name == name } + mi) }
+                        listOf(UIMessagePart.Text("""{"success":true,"name":"$name"}"""))
+                    }
+                    "remove" -> {
+                        val name = params["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                        val count = store.settingsFlow.value.modeInjections.count { it.name == name }
+                        store.update { st -> st.copy(modeInjections = st.modeInjections.filterNot { it.name == name }) }
+                        listOf(UIMessagePart.Text("""{"success":true,"removed":$count}"""))
+                    }
+                    "edit" -> {
+                        val name = params["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                        val key = params["key"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                        val value = params["value"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                        val target = store.settingsFlow.value.modeInjections.firstOrNull { it.name == name }
+                            ?: return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"找不到模式注入：$name"}"""))
+                        val updated = when (key) {
+                            "name" -> target.copy(name = value)
+                            "enabled" -> target.copy(enabled = value.toBooleanStrictOrNull() ?: target.enabled)
+                            "content" -> target.copy(content = value)
+                            else -> return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"未知字段 $key，可改 name/enabled/content"}"""))
+                        }
+                        store.update { st -> st.copy(modeInjections = st.modeInjections.map { if (it.id == target.id) updated else it }) }
+                        listOf(UIMessagePart.Text("""{"success":true,"name":"${updated.name}","key":"$key"}"""))
+                    }
+                    else -> listOf(UIMessagePart.Text("modeinjection 的 action 支持 list / add / remove / edit"))
                 }
             }
             val action = params["action"]?.jsonPrimitive?.contentOrNull ?: "list"

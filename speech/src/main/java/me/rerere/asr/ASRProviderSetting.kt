@@ -126,6 +126,34 @@ sealed class ASRProviderSetting {
         }
     }
 
+    /**
+     * DeepSeek ASR (全家桶应用 API, 2026-11-13 开放)。
+     *
+     * 与 MiMo / SiliconFlow 类似, 是 HTTP 一次性识别接口: 录音期间靠本地 VAD 检测静音
+     * 自动停止, 把 PCM 转成 WAV 后 multipart 上传到 {baseUrl}, 返回 { text, duration_ms }。
+     * 端点: POST https://api.deepseek.com/v1/tools/asr (Authorization: Bearer)。
+     * 自动识别 21 种语言, 无需填语种; 只接受 16-bit PCM WAV / Ogg Opus, 单段 ≤ 8 MiB / 120s。
+     */
+    @Serializable
+    @SerialName("deepseek")
+    data class DeepSeek(
+        override val id: Uuid = Uuid.random(),
+        override val name: String = "DeepSeek ASR",
+        val apiKey: String = "",
+        val baseUrl: String = "https://api.deepseek.com/v1/tools/asr",
+        val sampleRate: Int = 16000,
+    ) : ASRProviderSetting() {
+        override fun copyProvider(
+            id: Uuid,
+            name: String,
+        ): ASRProviderSetting {
+            return this.copy(
+                id = id,
+                name = name,
+            )
+        }
+    }
+
     companion object {
         val Types by lazy {
             listOf(
@@ -133,6 +161,7 @@ sealed class ASRProviderSetting {
                 SiliconFlow::class,
                 Volcengine::class,
                 MiMo::class,
+                DeepSeek::class,
             )
         }
     }
