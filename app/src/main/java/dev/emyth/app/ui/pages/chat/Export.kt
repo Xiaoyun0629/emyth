@@ -565,6 +565,17 @@ private fun ExportedChatMessage(
                                 collapsedVisibleCount = block.steps.size
                             ) { step ->
                                 when (step) {
+                                    is ThinkingStep.HumanThoughtStep -> {
+                                        if (step.text.isNotBlank()) {
+                                            ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                                                MarkdownBlock(
+                                                    content = step.text,
+                                                    modifier = Modifier.padding(8.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+
                                     is ThinkingStep.ReasoningStep -> {
                                         ExportedReasoningStep(
                                             reasoning = step.reasoning,

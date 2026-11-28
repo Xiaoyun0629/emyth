@@ -60,7 +60,7 @@ fun List<UIMessagePart>.groupMessageParts(): List<MessagePartBlock> {
                 currentThinkingSteps.add(ThinkingStep.ReasoningStep(part))
             }
 
-            is UIMessagePart.Tool -> {
+            part is UIMessagePart.Tool -> {
                 currentThinkingSteps.add(ThinkingStep.ToolStep(part))
             }
 

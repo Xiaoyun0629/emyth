@@ -52,7 +52,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import me.rerere.ai.ui.UIMessagePart
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -352,7 +352,7 @@ class IslandService : Service() {
             init { registry.currentState = Lifecycle.State.RESUMED }
         }
         val composeView = ComposeView(this).apply {
-            ViewTreeLifecycleOwner.set(this, lifecycleOwner)
+            setViewTreeLifecycleOwner(lifecycleOwner)
             setContent {
                 RikkahubTheme {
                     IslandChatContent(onClose = { removeChatOverlay() })
