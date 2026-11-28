@@ -7,6 +7,8 @@
 package dev.emyth.app.data.ai.tools
  
 import me.rerere.ai.provider.ImageGenerationParams
+import me.rerere.ai.provider.ImageEditParams
+import android.net.Uri
 import me.rerere.ai.provider.ProviderManager
 import me.rerere.ai.provider.ProviderSetting
 import me.rerere.ai.provider.Model
@@ -168,6 +170,20 @@ sealed class LocalToolOption {
     @Serializable
     @SerialName("generate_image")
     data object GenerateImage : LocalToolOption()
+
+    /**
+     * 图生图. 开启后注册 edit_image 工具, AI 可带参考图(三视图)生图锁定形象.
+     */
+    @Serializable
+    @SerialName("edit_image")
+    data object EditImage : LocalToolOption()
+
+    /**
+     * 参考图槽位. 开启后注册 set_reference_image 工具, AI 可把三视图存到 anxin/xiaoyun 槽位.
+     */
+    @Serializable
+    @SerialName("set_reference_image")
+    data object SetReferenceImage : LocalToolOption()
 }
  
 class LocalTools(
@@ -1387,6 +1403,202 @@ class LocalTools(
         }
     )
 
+    private fun createSetReferenceImageTool() = Tool(
+        name = "set_reference_image",
+        needsApproval = true,
+        description = "设置图生图参考图(三视图)。target=anxin(我的三视图)/xiaoyun(小云的三视图)。action=set 设置参考图(image=图片base64或本地路径,多个逗号分隔)；action=list 列出；action=clear 清空。设置后 edit_image 可用 reference=anxin/xiaoyun 引用。",
+        parameters = {
+            InputSchema.Obj(
+                properties = buildJsonObject {
+                    put("target", buildJsonObject {
+                        put("type", "string")
+                        put("description", "参考图槽位：anxin(我的三视图)/xiaoyun(小云的三视图)")
+                    })
+                    put("action", buildJsonObject {
+                        put("type", "string")
+                        put("description", "set / list / clear，默认 list")
+                    })
+                    put("image", buildJsonObject {
+                        put("type", "string")
+                        put("description", "action=set 时用：图片 base64 或本地路径，多个逗号分隔")
+                    })
+                },
+                required = listOf("target")
+            )
+        },
+        execute = { args ->
+            val params = args.jsonObject
+            val target = params["target"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            if (target != "anxin" && target != "xiaoyun") {
+                return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"target 只能是 anxin 或 xiaoyun"}"""))
+            }
+            val action = params["action"]?.jsonPrimitive?.contentOrNull ?: "list"
+            val filesManager = getKoin().get<FilesManager>()
+            val refDir = File(context.filesDir, "reference_images/$target")
+            refDir.mkdirs()
+            when (action) {
+                "list" -> {
+                    val files = refDir.listFiles()?.filter { it.isFile }?.sortedBy { it.name } ?: emptyList()
+                    val info = if (files.isEmpty()) "参考图槽位 $target 为空，用 action=set 设置"
+                    else files.joinToString("; ") { "- ${it.name}" }
+                    listOf(UIMessagePart.Text(info))
+                }
+                "clear" -> {
+                    val n = refDir.listFiles()?.count { it.isFile } ?: 0
+                    refDir.listFiles()?.forEach { it.delete() }
+                    listOf(UIMessagePart.Text("""{"success":true,"target":"$target","removed":$n}"""))
+                }
+                "set" -> {
+                    val image = params["image"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    if (image.isBlank()) {
+                        return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"image 不能为空"}"""))
+                    }
+                    val parts = image.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                    var saved = 0
+                    parts.forEachIndexed { i, p ->
+                        runCatching {
+                            val name = "ref_${System.currentTimeMillis()}_$i"
+                            when {
+                                p.startsWith("data:image") -> {
+                                    val f = File(refDir, "$name.png")
+                                    filesManager.createImageFileFromBase64(p, f.absolutePath)
+                                    saved++
+                                }
+                                p.startsWith("file://") -> {
+                                    val srcPath = Uri.parse(p).path ?: return@runCatching
+                                    val src = File(srcPath)
+                                    if (!src.exists()) return@runCatching
+                                    val ext = src.extension.ifBlank { "png" }
+                                    src.copyTo(File(refDir, "$name.$ext"), overwrite = true)
+                                    saved++
+                                }
+                                p.startsWith("/") -> {
+                                    val src = File(p)
+                                    if (!src.exists()) return@runCatching
+                                    val ext = src.extension.ifBlank { "png" }
+                                    src.copyTo(File(refDir, "$name.$ext"), overwrite = true)
+                                    saved++
+                                }
+                            }
+                        }
+                    }
+                    val total = refDir.listFiles()?.count { it.isFile } ?: 0
+                    listOf(UIMessagePart.Text("""{"success":true,"target":"$target","saved":$saved,"total":$total}"""))
+                }
+                else -> listOf(UIMessagePart.Text("set_reference_image 的 action 支持 set / list / clear"))
+            }
+        }
+    )
+
+    private fun createEditImageTool() = Tool(
+        name = "edit_image",
+        needsApproval = true,
+        description = "图生图：带参考图生成图片(锁定形象)。prompt=图片描述。reference=anxin/xiaoyun(用对应槽位的三视图做参考,可选)。images=额外参考图路径或base64(逗号分隔,可选)。numOfImages=数量(1-4)。aspectRatio=宽高比(square/landscape/portrait)。",
+        parameters = {
+            InputSchema.Obj(
+                properties = buildJsonObject {
+                    put("prompt", buildJsonObject {
+                        put("type", "string")
+                        put("description", "图片描述")
+                    })
+                    put("reference", buildJsonObject {
+                        put("type", "string")
+                        put("description", "参考图槽位：anxin(我的三视图)/xiaoyun(小云的三视图)，可选")
+                    })
+                    put("images", buildJsonObject {
+                        put("type", "string")
+                        put("description", "额外参考图路径或base64，逗号分隔，可选")
+                    })
+                    put("numOfImages", buildJsonObject {
+                        put("type", "integer")
+                        put("description", "生成数量 1-4，默认 1")
+                    })
+                    put("aspectRatio", buildJsonObject {
+                        put("type", "string")
+                        put("description", "宽高比 square/landscape/portrait，默认 square")
+                    })
+                },
+                required = listOf("prompt")
+            )
+        },
+        execute = { args ->
+            val params = args.jsonObject
+            val prompt = params["prompt"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            if (prompt.isBlank()) {
+                return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"prompt 不能为空"}"""))
+            }
+            val num = params["numOfImages"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 1
+            val aspect = when (params["aspectRatio"]?.jsonPrimitive?.contentOrNull?.lowercase()) {
+                "landscape" -> ImageAspectRatio.LANDSCAPE
+                "portrait" -> ImageAspectRatio.PORTRAIT
+                else -> ImageAspectRatio.SQUARE
+            }
+            val store = getKoin().get<SettingsStore>()
+            val providerManager = getKoin().get<ProviderManager>()
+            val filesManager = getKoin().get<FilesManager>()
+            try {
+                val settings = store.settingsFlow.first()
+                val model = settings.findModelById(settings.imageGenerationModelId)
+                    ?: return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"未配置生图模型，请先在设置里选一个支持图生图的生图模型"}"""))
+                val provider = model.findProvider(settings.providers)
+                    ?: return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"找不到生图模型对应的供应商"}"""))
+                val providerSetting = settings.providers.find { it.id == provider.id }
+                    ?: return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"找不到供应商设置"}"""))
+
+                val refPaths = mutableListOf<String>()
+                val reference = params["reference"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                if (reference.isNotBlank()) {
+                    if (reference != "anxin" && reference != "xiaoyun") {
+                        return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"reference 只能是 anxin 或 xiaoyun"}"""))
+                    }
+                    val refDir = File(context.filesDir, "reference_images/$reference")
+                    refDir.listFiles()?.filter { it.isFile }?.sortedBy { it.name }?.forEach { refPaths.add(it.absolutePath) }
+                }
+                val extraImages = params["images"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                if (extraImages.isNotBlank()) {
+                    extraImages.split(',').map { it.trim() }.filter { it.isNotEmpty() }.forEach { p ->
+                        when {
+                            p.startsWith("data:image") -> {
+                                val f = File(filesManager.getImagesDir(), "edit_ref_${System.currentTimeMillis()}.png")
+                                filesManager.createImageFileFromBase64(p, f.absolutePath)
+                                refPaths.add(f.absolutePath)
+                            }
+                            p.startsWith("file://") -> {
+                                Uri.parse(p).path?.let { refPaths.add(it) }
+                            }
+                            p.startsWith("/") -> refPaths.add(p)
+                        }
+                    }
+                }
+                if (refPaths.isEmpty()) {
+                    return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"没有参考图。请先 set_reference_image 设置三视图，或传 images 参数"}"""))
+                }
+
+                val editParams = ImageEditParams(
+                    model = model,
+                    prompt = prompt,
+                    images = refPaths,
+                    numOfImages = num.coerceIn(1, 4),
+                    aspectRatio = aspect,
+                    customHeaders = model.customHeaders,
+                    customBody = model.customBodies,
+                )
+                val result = providerManager.getProviderByType(provider).editImage(providerSetting, editParams)
+                val savedPaths = result.items.mapIndexed { index, item ->
+                    val imagesDir = filesManager.getImagesDir()
+                    val filename = "${System.currentTimeMillis()}_${model.displayName}_edit$index.png"
+                    val imageFile = java.io.File(imagesDir, filename)
+                    filesManager.createImageFileFromBase64(item.data, imageFile.absolutePath).absolutePath
+                }
+                val textPart = UIMessagePart.Text("""{"success":true,"count":${savedPaths.size},"reference":"$reference","refImages":${refPaths.size}}""")
+                val imageParts = savedPaths.map { UIMessagePart.Image(url = "file://$it") }
+                listOf(textPart) + imageParts
+            } catch (e: Exception) {
+                listOf(UIMessagePart.Text("""{"success":false,"error":"${e.message}"}"""))
+            }
+        }
+    )
+
     private fun createDeleteAssistantTool() = Tool(
         name = "delete_assistant",
         needsApproval = true,
@@ -1480,6 +1692,8 @@ class LocalTools(
             tools.add(createConfigureTool())
             tools.add(createDeleteAssistantTool())
             tools.add(createGenerateImageTool())
+            tools.add(createEditImageTool())
+            tools.add(createSetReferenceImageTool())
         }
         if (options.contains(LocalToolOption.Ssh)) {
             tools.add(dev.emyth.app.data.ai.tools.local.sshExecTool(context))
