@@ -724,6 +724,7 @@ data class DisplaySetting(
     val showDateBelowName: Boolean = false,
     val showTokenUsage: Boolean = true,
     val showThinkingContent: Boolean = true,
+    val showHumanThoughtInput: Boolean = true,
     val autoCloseThinking: Boolean = true,
     val showUpdates: Boolean = true,
     val showMessageJumper: Boolean = true,

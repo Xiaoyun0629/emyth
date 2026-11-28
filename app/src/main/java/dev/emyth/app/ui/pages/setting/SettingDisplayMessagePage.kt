@@ -192,6 +192,18 @@ fun SettingDisplayMessagePage(vm: SettingVM = koinViewModel()) {
                         },
                     )
                     item(
+                        headlineContent = { Text("显示思考链输入框") },
+                        supportingContent = { Text("关闭后输入框上方不再显示思考链输入区域") },
+                        trailingContent = {
+                            Switch(
+                                checked = displaySetting.showHumanThoughtInput,
+                                onCheckedChange = {
+                                    updateDisplaySetting(displaySetting.copy(showHumanThoughtInput = it))
+                                }
+                            )
+                        },
+                    )
+                    item(
                         headlineContent = { Text(stringResource(R.string.setting_display_page_auto_collapse_thinking_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_auto_collapse_thinking_desc)) },
                         trailingContent = {
