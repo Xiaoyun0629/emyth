@@ -61,6 +61,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.dokar.sonner.ToastType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Delete01
 import dev.emyth.app.data.files.FileUtils
 import dev.emyth.app.data.reference.ReferenceImageStore
