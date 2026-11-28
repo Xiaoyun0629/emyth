@@ -41,6 +41,32 @@ import dev.emyth.app.ui.components.nav.BackButton
 import dev.emyth.app.ui.components.ui.CardGroup
 import dev.emyth.app.ui.theme.CustomColors
 import me.rerere.ai.provider.ModelType
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import com.dokar.sonner.ToastType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import me.rerere.hugeicons.stroke.Delete01
+import dev.emyth.app.data.files.FileUtils
+import dev.emyth.app.data.reference.ReferenceImageStore
+import dev.emyth.app.ui.context.LocalToaster
+import dev.emyth.app.utils.ImageUtils
+import java.io.File
 import org.koin.androidx.compose.koinViewModel
 import org.koin.java.KoinJavaComponent.getKoin
 import org.koin.core.parameter.parametersOf
@@ -88,6 +114,7 @@ private fun AssistantLocalToolContent(
     val settingsStore = getKoin().get<SettingsStore>()
     val settings by settingsStore.settingsFlow.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    var showReferenceSheet by remember { mutableStateOf(false) }
     fun toggleLocalTool(option: LocalToolOption, enabled: Boolean) {
         val newLocalTools = if (enabled) {
             assistant.localTools + option
@@ -299,6 +326,10 @@ private fun AssistantLocalToolContent(
                                 }
                             }
                         )
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = { showReferenceSheet = true }) {
+                            Text("管理参考图")
+                        }
                     }
                 },
                 trailingContent = {
@@ -315,6 +346,85 @@ private fun AssistantLocalToolContent(
                     )
                 }
             )
+        }
+        if (showReferenceSheet) {
+            ReferenceSlotSheet(onDismiss = { showReferenceSheet = false })
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReferenceSlotSheet(
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val toaster = LocalToaster.current
+    val scope = rememberCoroutineScope()
+    var slots by remember { mutableStateOf(ReferenceImageStore.listSlots(context)) }
+    var slotName by remember { mutableStateOf("") }
+    val imagePickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isNotEmpty()) {
+            scope.launch {
+                val paths = uris.mapNotNull { uri ->
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            val bitmap = ImageUtils.loadOptimizedBitmap(context, uri, maxSize = 2048) ?: return@runCatching null
+                            val pngBytes = FileUtils.compressBitmapToPng(bitmap)
+                            bitmap.recycle()
+                            val file = File(context.cacheDir, "ref_upload_${System.currentTimeMillis()}.png")
+                            file.writeBytes(pngBytes)
+                            file.absolutePath
+                        }.getOrNull()
+                    }
+                }
+                if (paths.isNotEmpty()) {
+                    if (ReferenceImageStore.saveToSlot(context, slotName, paths)) {
+                        slots = ReferenceImageStore.listSlots(context)
+                        toaster.show(message = "已保存到槽位 $slotName", type = ToastType.Success)
+                    } else {
+                        toaster.show(message = "保存失败", type = ToastType.Error)
+                    }
+                }
+            }
+        }
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("生图参考图", style = MaterialTheme.typography.titleMedium)
+            Text("上传三视图到槽位，AI 用 edit_image 生图时会带参考图锁定形象", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = slotName,
+                    onValueChange = { slotName = it },
+                    placeholder = { Text("槽位名，如：三视图") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                Button(onClick = { imagePickerLauncher.launch("image/*") }, enabled = slotName.isNotBlank()) {
+                    Text("选图")
+                }
+            }
+
+            if (slots.isEmpty()) {
+                Text("还没有槽位，输入槽位名点选图上传", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                slots.forEach { slot ->
+                    Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+                        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${slot.name}（${slot.images.size} 张）", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { ReferenceImageStore.deleteSlot(context, slot.name); slots = ReferenceImageStore.listSlots(context) }) {
+                                Icon(HugeIcons.Delete01, "删除", tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
