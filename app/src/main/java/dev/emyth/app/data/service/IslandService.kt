@@ -57,6 +57,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import dev.emyth.app.ui.theme.RikkahubTheme
@@ -83,7 +84,7 @@ import dev.emyth.app.service.RikkaAccessibilityService
  * 左侧显示 AI 头像；AI 有回复时展开显示文字，10 秒后自动收回；
  * 点击弹出简易聊天浮窗，可直接跟 AI 对话。
  */
-class IslandService : Service() {
+class IslandService : Service(), SavedStateRegistryOwner {
 
     companion object {
         private const val TAG = "IslandService"
@@ -141,6 +142,9 @@ class IslandService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val collapseRunnable = Runnable { collapseInternal() }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val savedStateRegistryController = SavedStateRegistryController.create(this)
+    override val savedStateRegistry: SavedStateRegistry
+        get() = savedStateRegistryController.savedStateRegistry
 
     // 聊天浮窗
     private var chatOverlayView: View? = null
@@ -354,12 +358,9 @@ class IslandService : Service() {
             override val lifecycle: Lifecycle get() = registry
             init { registry.currentState = Lifecycle.State.RESUMED }
         }
-        val savedStateRegistryOwner = object : SavedStateRegistryOwner {
-            override val savedStateRegistry: SavedStateRegistry = SavedStateRegistry()
-        }
         val composeView = ComposeView(this).apply {
             setViewTreeLifecycleOwner(lifecycleOwner)
-            setViewTreeSavedStateRegistryOwner(savedStateRegistryOwner)
+            setViewTreeSavedStateRegistryOwner(this@IslandService)
             setContent {
                 RikkahubTheme {
                     IslandChatContent(onClose = { removeChatOverlay() })

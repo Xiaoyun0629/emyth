@@ -487,11 +487,11 @@ private fun MessagePartsBlock(
                                         Icon(HugeIcons.Idea01, null, Modifier.size(16.dp))
                                     },
                                     label = {
-                                        Text("思考链", style = textStyle)
+                                        Text("思考链", color = MaterialTheme.colorScheme.secondary)
                                     },
                                     collapsedAdaptiveWidth = isReasoningOnlyBlock,
                                     content = {
-                                        Text(step.text, style = textStyle)
+                                        Text(step.text)
                                     },
                                 )
                             }
