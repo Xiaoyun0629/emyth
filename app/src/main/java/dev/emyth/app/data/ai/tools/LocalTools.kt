@@ -1406,13 +1406,13 @@ class LocalTools(
     private fun createSetReferenceImageTool() = Tool(
         name = "set_reference_image",
         needsApproval = true,
-        description = "设置图生图参考图(三视图)。target=anxin(我的三视图)/xiaoyun(小云的三视图)。action=set 设置参考图(image=图片base64或本地路径,多个逗号分隔)；action=list 列出；action=clear 清空。设置后 edit_image 可用 reference=anxin/xiaoyun 引用。",
+        description = "设置图生图参考图(三视图,通用)。target=槽位名(任意自定义,如 anxin、xiaoyun、我家崽等,不同槽位存不同参考图)。action=set 设置参考图(image=图片base64或本地路径,多个逗号分隔)；action=list 列出所有槽位或指定槽位；action=clear 清空指定槽位。设置后 edit_image 可用 reference=槽位名 引用。",
         parameters = {
             InputSchema.Obj(
                 properties = buildJsonObject {
                     put("target", buildJsonObject {
                         put("type", "string")
-                        put("description", "参考图槽位：anxin(我的三视图)/xiaoyun(小云的三视图)")
+                        put("description", "参考图槽位名（任意自定义，如 anxin、xiaoyun 等）")
                     })
                     put("action", buildJsonObject {
                         put("type", "string")
@@ -1423,32 +1423,44 @@ class LocalTools(
                         put("description", "action=set 时用：图片 base64 或本地路径，多个逗号分隔")
                     })
                 },
-                required = listOf("target")
+                required = emptyList()
             )
         },
         execute = { args ->
             val params = args.jsonObject
-            val target = params["target"]?.jsonPrimitive?.contentOrNull.orEmpty()
-            if (target != "anxin" && target != "xiaoyun") {
-                return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"target 只能是 anxin 或 xiaoyun"}"""))
-            }
+            val target = params["target"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
             val action = params["action"]?.jsonPrimitive?.contentOrNull ?: "list"
+            if (target.contains('/') || target.contains("..")) {
+                return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"target 名称不合法，不能包含路径分隔符"}"""))
+            }
+            if (action != "list" && target.isBlank()) {
+                return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"action=$action 需要指定 target"}"""))
+            }
             val filesManager = getKoin().get<FilesManager>()
             val refDir = File(context.filesDir, "reference_images/$target")
-            refDir.mkdirs()
             when (action) {
                 "list" -> {
-                    val files = refDir.listFiles()?.filter { it.isFile }?.sortedBy { it.name } ?: emptyList()
-                    val info = if (files.isEmpty()) "参考图槽位 $target 为空，用 action=set 设置"
-                    else files.joinToString("; ") { "- ${it.name}" }
-                    listOf(UIMessagePart.Text(info))
+                    val root = File(context.filesDir, "reference_images")
+                    if (target.isEmpty()) {
+                        val slots = root.listFiles()?.filter { it.isDirectory }?.sortedBy { it.name } ?: emptyList()
+                        val info = if (slots.isEmpty()) "还没有任何参考图槽位，用 action=set 设置"
+                        else slots.joinToString("; ") { d -> val n = d.listFiles()?.count { it.isFile } ?: 0; "${d.name}($n 张)" }
+                        listOf(UIMessagePart.Text(info))
+                    } else {
+                        val files = refDir.listFiles()?.filter { it.isFile }?.sortedBy { it.name } ?: emptyList()
+                        val info = if (files.isEmpty()) "参考图槽位 $target 为空，用 action=set 设置"
+                        else files.joinToString("; ") { "- ${it.name}" }
+                        listOf(UIMessagePart.Text(info))
+                    }
                 }
                 "clear" -> {
+                    refDir.mkdirs()
                     val n = refDir.listFiles()?.count { it.isFile } ?: 0
                     refDir.listFiles()?.forEach { it.delete() }
                     listOf(UIMessagePart.Text("""{"success":true,"target":"$target","removed":$n}"""))
                 }
                 "set" -> {
+                    refDir.mkdirs()
                     val image = params["image"]?.jsonPrimitive?.contentOrNull.orEmpty()
                     if (image.isBlank()) {
                         return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"image 不能为空"}"""))
@@ -1493,7 +1505,7 @@ class LocalTools(
     private fun createEditImageTool() = Tool(
         name = "edit_image",
         needsApproval = true,
-        description = "图生图：带参考图生成图片(锁定形象)。prompt=图片描述。reference=anxin/xiaoyun(用对应槽位的三视图做参考,可选)。images=额外参考图路径或base64(逗号分隔,可选)。numOfImages=数量(1-4)。aspectRatio=宽高比(square/landscape/portrait)。",
+        description = "图生图：带参考图生成图片(锁定形象,通用)。prompt=图片描述。reference=参考图槽位名(任意自定义,可选)。images=额外参考图路径或base64(逗号分隔,可选)。numOfImages=数量(1-4)。aspectRatio=宽高比(square/landscape/portrait)。",
         parameters = {
             InputSchema.Obj(
                 properties = buildJsonObject {
@@ -1503,7 +1515,7 @@ class LocalTools(
                     })
                     put("reference", buildJsonObject {
                         put("type", "string")
-                        put("description", "参考图槽位：anxin(我的三视图)/xiaoyun(小云的三视图)，可选")
+                        put("description", "参考图槽位名（任意自定义，如 anxin、xiaoyun 等），可选")
                     })
                     put("images", buildJsonObject {
                         put("type", "string")
@@ -1546,10 +1558,10 @@ class LocalTools(
                     ?: return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"找不到供应商设置"}"""))
 
                 val refPaths = mutableListOf<String>()
-                val reference = params["reference"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                val reference = params["reference"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
                 if (reference.isNotBlank()) {
-                    if (reference != "anxin" && reference != "xiaoyun") {
-                        return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"reference 只能是 anxin 或 xiaoyun"}"""))
+                    if (reference.contains('/') || reference.contains("..")) {
+                        return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"reference 名称不合法，不能包含路径分隔符"}"""))
                     }
                     val refDir = File(context.filesDir, "reference_images/$reference")
                     refDir.listFiles()?.filter { it.isFile }?.sortedBy { it.name }?.forEach { refPaths.add(it.absolutePath) }
