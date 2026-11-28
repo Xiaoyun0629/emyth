@@ -37,6 +37,7 @@ import coil3.request.ImageRequest
 import coil3.target.ImageViewTarget
 import dev.emyth.app.CHAT_COMPLETED_NOTIFICATION_CHANNEL_ID
 import dev.emyth.app.R
+import dev.emyth.app.RouteActivity
 import dev.emyth.app.data.datastore.SettingsStore
 import dev.emyth.app.data.datastore.getCurrentAssistant
 import dev.emyth.app.data.model.Avatar
@@ -51,17 +52,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import me.rerere.ai.ui.UIMessagePart
-import androidx.compose.ui.platform.ComposeView
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleRegistry
-import androidx.savedstate.SavedStateRegistry
-import androidx.savedstate.SavedStateRegistryController
-import androidx.savedstate.SavedStateRegistryOwner
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import dev.emyth.app.ui.theme.RikkahubTheme
-import dev.emyth.app.ui.components.ai.IslandChatContent
 import org.koin.java.KoinJavaComponent.getKoin
 import kotlin.uuid.Uuid
 import android.graphics.Bitmap
@@ -84,7 +74,7 @@ import dev.emyth.app.service.RikkaAccessibilityService
  * 左侧显示 AI 头像；AI 有回复时展开显示文字，10 秒后自动收回；
  * 点击弹出简易聊天浮窗，可直接跟 AI 对话。
  */
-class IslandService : Service(), SavedStateRegistryOwner {
+class IslandService : Service() {
 
     companion object {
         private const val TAG = "IslandService"
@@ -142,17 +132,6 @@ class IslandService : Service(), SavedStateRegistryOwner {
     private val handler = Handler(Looper.getMainLooper())
     private val collapseRunnable = Runnable { collapseInternal() }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val lifecycleRegistry = LifecycleRegistry(this).apply {
-        currentState = Lifecycle.State.RESUMED
-    }
-    override val lifecycle: Lifecycle
-        get() = lifecycleRegistry
-    private val savedStateRegistryController = SavedStateRegistryController.create(this)
-    override val savedStateRegistry: SavedStateRegistry
-        get() = savedStateRegistryController.savedStateRegistry
-
-    // 聊天浮窗
-    private var chatOverlayView: View? = null
     private var screenshotIntervalMinutes = 0L
     private var screenshotJob: Job? = null
 
@@ -191,7 +170,6 @@ class IslandService : Service(), SavedStateRegistryOwner {
         screenshotJob?.cancel()
         screenshotJob = null
         removePill()
-        removeChatOverlay()
         scope.cancel()
     }
 
@@ -223,7 +201,7 @@ class IslandService : Service(), SavedStateRegistryOwner {
 
         val bg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            setColor(0xFF000000.toInt())
+            setColor(IslandPrefs.getColor(this@IslandService))
             cornerRadius = dp(15).toFloat()
         }
 
@@ -258,7 +236,7 @@ class IslandService : Service(), SavedStateRegistryOwner {
             setPadding(dp(3), dp(3), dp(3), dp(3))
             addView(avatarIv, LinearLayout.LayoutParams(dp(24), dp(24)))
             addView(tv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            setOnClickListener { toggleChatOverlay() }
+            setOnClickListener { openEmyth() }
         }
         pillView = container
 
@@ -346,43 +324,17 @@ class IslandService : Service(), SavedStateRegistryOwner {
         layoutParams = null
     }
 
-    // ---- 聊天浮窗 ----
-
-    private fun toggleChatOverlay() {
-        if (chatOverlayView != null) {
-            removeChatOverlay()
-        } else {
-            showChatOverlay()
-        }
-    }
-
-    private fun showChatOverlay() {
-        if (chatOverlayView != null) return
-        val composeView = ComposeView(this).apply {
-            setViewTreeLifecycleOwner(this@IslandService)
-            setViewTreeSavedStateRegistryOwner(this@IslandService)
-            setContent {
-                RikkahubTheme {
-                    IslandChatContent(onClose = { removeChatOverlay() })
-                }
+    private fun openEmyth() {
+        runCatching {
+            val intent = Intent(this, RouteActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
             }
+            startActivity(intent)
         }
-        chatOverlayView = composeView
-        val params = WindowManager.LayoutParams(
-            dp(340),
-            dp(500),
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-            PixelFormat.TRANSLUCENT
-        )
-        params.gravity = Gravity.CENTER
-        windowManager.addView(composeView, params)
-    }
-
-    private fun removeChatOverlay() {
-        chatOverlayView?.let { runCatching { windowManager.removeView(it) } }
-        chatOverlayView = null
     }
 
     private fun setScreenshotInterval(minutes: Long) {

@@ -19,6 +19,7 @@ object IslandPrefs {
     private const val KEY_ENABLED = "enabled"
     private const val KEY_PROBABILITY = "probability"
     private const val KEY_LAST_REPLY = "last_reply"
+    private const val KEY_COLOR = "color"
 
     fun setEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_ENABLED, enabled).apply()
@@ -40,4 +41,11 @@ object IslandPrefs {
 
     fun getLastReply(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LAST_REPLY, "").orEmpty()
+
+    fun setColor(context: Context, color: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_COLOR, color).apply()
+    }
+
+    fun getColor(context: Context): Int =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_COLOR, 0xFF000000.toInt())
 }
