@@ -195,6 +195,10 @@ class SettingsStore(
 
         // 自动批准所有工具调用（懒人模式）
         val AUTO_APPROVE_ALL_TOOLS = booleanPreferencesKey("auto_approve_all_tools")
+
+        // 灵动岛（常驻药丸悬浮窗）
+        val ISLAND_ENABLED = booleanPreferencesKey("island_enabled")
+        val ISLAND_PULL_BACK_PROBABILITY = intPreferencesKey("island_pull_back_probability")
     }
 
     private val dataStore = context.settingsStore
@@ -306,6 +310,8 @@ class SettingsStore(
                     JsonInstant.decodeFromString(it)
                 } ?: VoiceFavoriteSetting(),
                 allowAssistantDelete = preferences[ALLOW_ASSISTANT_DELETE] ?: false,
+                islandEnabled = preferences[ISLAND_ENABLED] ?: false,
+                islandPullBackProbability = preferences[ISLAND_PULL_BACK_PROBABILITY] ?: 15,
                 taskSetting = preferences[TASK_SETTING]?.let {
                     JsonInstant.decodeFromString(it)
                 } ?: TaskSetting(),
@@ -507,6 +513,8 @@ class SettingsStore(
             preferences[LOCK_CHAT_SETTING] = JsonInstant.encodeToString(settings.lockChatSetting)
             preferences[VOICE_FAVORITE_SETTING] = JsonInstant.encodeToString(settings.voiceFavoriteSetting)
             preferences[ALLOW_ASSISTANT_DELETE] = settings.allowAssistantDelete
+            preferences[ISLAND_ENABLED] = settings.islandEnabled
+            preferences[ISLAND_PULL_BACK_PROBABILITY] = settings.islandPullBackProbability
             preferences[TASK_SETTING] = JsonInstant.encodeToString(settings.taskSetting)
             preferences[WAKES_SETTING] = JsonInstant.encodeToString(settings.wakeSetting)
             preferences[VOICE_CALL_SETTING] = JsonInstant.encodeToString(settings.voiceCallSetting)
@@ -653,6 +661,8 @@ data class Settings(
     val lockChatSetting: LockChatSetting = LockChatSetting(),
     val voiceFavoriteSetting: VoiceFavoriteSetting = VoiceFavoriteSetting(),
     val allowAssistantDelete: Boolean = false,
+    val islandEnabled: Boolean = false,
+    val islandPullBackProbability: Int = 15,
     val taskSetting: TaskSetting = TaskSetting(),
     val wakeSetting: WakeSetting = WakeSetting(),
     val voiceCallSetting: VoiceCallSetting = VoiceCallSetting(),

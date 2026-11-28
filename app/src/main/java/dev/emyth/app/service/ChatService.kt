@@ -503,6 +503,7 @@ class ChatService(
                 }
 
                 _generationDoneFlow.emit(conversationId)
+                notifyIsland(conversationId)
             } catch (e: Exception) {
                 e.printStackTrace()
                 Log.e(TAG, "sendMessage failed, conversationId=$conversationId", e)
@@ -920,6 +921,22 @@ class ChatService(
     }
 
     // ---- 处理消息补全 ----
+
+    /** 灵动岛：AI 回复完成后，若开启灵动岛则展开药丸并缓存最近回复 */
+    private suspend fun notifyIsland(conversationId: Uuid) {
+        runCatching {
+            val settings = settingsStore.settingsFlow.first()
+            if (!settings.islandEnabled) return
+            val conversation = conversationRepo.getConversationById(conversationId)
+                ?: getConversationFlow(conversationId).value
+            val lastAssistant = conversation.messageNodes.lastOrNull { it.role == me.rerere.ai.ui.MessageRole.ASSISTANT }
+            val replyText = lastAssistant?.toText()?.trim().orEmpty()
+            if (replyText.isNotBlank()) {
+                dev.emyth.app.data.service.IslandPrefs.setLastReply(context, replyText)
+                dev.emyth.app.data.service.IslandService.show(context, replyText.take(20))
+            }
+        }
+    }
 
     private suspend fun handleMessageComplete(
         conversationId: Uuid,

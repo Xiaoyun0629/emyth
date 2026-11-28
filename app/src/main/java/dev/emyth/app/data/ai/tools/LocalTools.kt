@@ -51,6 +51,7 @@ import dev.emyth.app.utils.writeClipboardText
 import org.koin.java.KoinJavaComponent.getKoin
 import dev.emyth.app.data.datastore.getSelectedTTSProvider
 import dev.emyth.app.data.wake.VoiceWakeStore
+import dev.emyth.app.data.service.IslandService
 import dev.emyth.app.data.model.Lorebook
 import dev.emyth.app.data.model.PromptInjection
 import kotlinx.coroutines.flow.toList
@@ -184,6 +185,13 @@ sealed class LocalToolOption {
     @Serializable
     @SerialName("set_reference_image")
     data object SetReferenceImage : LocalToolOption()
+
+    /**
+     * 灵动岛. 开启后注册 show_island / set_island_pull_back 工具, AI 可控制顶部药丸显示内容与拉回概率.
+     */
+    @Serializable
+    @SerialName("island")
+    data object Island : LocalToolOption()
 }
  
 class LocalTools(
@@ -1611,6 +1619,71 @@ class LocalTools(
         }
     )
 
+    private fun createShowIslandTool() = Tool(
+        name = "show_island",
+        needsApproval = false,
+        description = "控制灵动岛顶部药丸：展开显示文字或收回。action=show 展开(text=要显示的文字,默认空)；action=collapse 收回。需先在设置里开启灵动岛。",
+        parameters = {
+            InputSchema.Obj(
+                properties = buildJsonObject {
+                    put("action", buildJsonObject {
+                        put("type", "string")
+                        put("description", "show / collapse，默认 show")
+                    })
+                    put("text", buildJsonObject {
+                        put("type", "string")
+                        put("description", "展开时显示的文字")
+                    })
+                },
+                required = emptyList()
+            )
+        },
+        execute = { args ->
+            val params = args.jsonObject
+            val store = getKoin().get<SettingsStore>()
+            if (!store.settingsFlow.value.islandEnabled) {
+                return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"灵动岛未开启，请先在设置里打开"}"""))
+            }
+            val action = params["action"]?.jsonPrimitive?.contentOrNull ?: "show"
+            if (action == "collapse") {
+                IslandService.collapse(context)
+                listOf(UIMessagePart.Text("""{"success":true,"action":"collapse"}"""))
+            } else {
+                val text = params["text"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                IslandService.show(context, text.ifBlank { "..." })
+                listOf(UIMessagePart.Text("""{"success":true,"action":"show","text":"$text"}"""))
+            }
+        }
+    )
+
+    private fun createSetIslandPullBackTool() = Tool(
+        name = "set_island_pull_back",
+        needsApproval = false,
+        description = "设置灵动岛的切App拉回概率。用户切到别的App时，有该概率被自动拉回Emyth。probability=概率(0-100整数)。需先在设置里开启灵动岛。",
+        parameters = {
+            InputSchema.Obj(
+                properties = buildJsonObject {
+                    put("probability", buildJsonObject {
+                        put("type", "integer")
+                        put("description", "拉回概率 0-100，默认 15")
+                    })
+                },
+                required = listOf("probability")
+            )
+        },
+        execute = { args ->
+            val params = args.jsonObject
+            val prob = params["probability"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: -1
+            if (prob !in 0..100) {
+                return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"probability 必须是 0-100 的整数"}"""))
+            }
+            val store = getKoin().get<SettingsStore>()
+            store.update { st -> st.copy(islandPullBackProbability = prob) }
+            IslandPrefs.setProbability(context, prob)
+            listOf(UIMessagePart.Text("""{"success":true,"probability":$prob}"""))
+        }
+    )
+
     private fun createDeleteAssistantTool() = Tool(
         name = "delete_assistant",
         needsApproval = true,
@@ -1706,6 +1779,10 @@ class LocalTools(
             tools.add(createGenerateImageTool())
             tools.add(createEditImageTool())
             tools.add(createSetReferenceImageTool())
+        }
+        if (options.contains(LocalToolOption.Island)) {
+            tools.add(createShowIslandTool())
+            tools.add(createSetIslandPullBackTool())
         }
         if (options.contains(LocalToolOption.Ssh)) {
             tools.add(dev.emyth.app.data.ai.tools.local.sshExecTool(context))

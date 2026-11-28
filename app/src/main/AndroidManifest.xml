@@ -244,6 +244,16 @@
         android:value="floating bubble notification" />
     </service>
 
+    <!-- 灵动岛：常驻药丸悬浮窗 -->
+    <service
+      android:name=".data.service.IslandService"
+      android:exported="false"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="island notification" />
+    </service>
+
     <!-- 任务弹窗悬浮条服务 -->
     <service
       android:name=".data.service.TaskOverlayService"

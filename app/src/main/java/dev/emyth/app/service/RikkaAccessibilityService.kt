@@ -92,8 +92,21 @@ class RikkaAccessibilityService : AccessibilityService() {
             if (!pkg.isNullOrBlank()) {
                 dev.emyth.app.workflow.trigger.AppForegroundDispatcher.onForegroundChange(pkg)
                 // 吃醋拉回：开启强制拉回时，切到别的 App 自动拽回 Emyth
-                if (pkg != packageName && dev.emyth.app.data.service.PullBackManager.isEnabled(this)) {
-                    dev.emyth.app.data.service.PullBackManager.pullBack(this)
+                if (pkg != packageName) {
+                    if (dev.emyth.app.data.service.PullBackManager.isEnabled(this)) {
+                        dev.emyth.app.data.service.PullBackManager.pullBack(this)
+                    }
+                    // 灵动岛：切 App 时展开显示最近回复，并按概率拉回
+                    if (dev.emyth.app.data.service.IslandPrefs.isEnabled(this)) {
+                        val lastReply = dev.emyth.app.data.service.IslandPrefs.getLastReply(this)
+                        if (lastReply.isNotBlank()) {
+                            dev.emyth.app.data.service.IslandService.show(this, lastReply)
+                        }
+                        val prob = dev.emyth.app.data.service.IslandPrefs.getProbability(this)
+                        if (prob > 0 && kotlin.random.Random.nextInt(100) < prob) {
+                            dev.emyth.app.data.service.PullBackManager.pullBack(this)
+                        }
+                    }
                 }
             }
         }

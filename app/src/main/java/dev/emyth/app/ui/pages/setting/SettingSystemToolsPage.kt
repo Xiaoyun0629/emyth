@@ -26,6 +26,8 @@ import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import me.rerere.hugeicons.stroke.Notification02
+import dev.emyth.app.data.service.IslandService
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
@@ -592,6 +594,27 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
                                     context.stopService(
                                         Intent(context, dev.emyth.app.data.service.DeviceEventTrackingService::class.java)
                                     )
+                                }
+                            }
+                        )
+                    }
+                )
+                item(
+                    leadingContent = { Icon(imageVector = HugeIcons.Notification02, contentDescription = null) },
+                    headlineContent = { Text("灵动岛") },
+                    supportingContent = {
+                        Text("开启后屏幕顶部常驻黑色药丸，AI 回复时展开显示消息，点击跳回 Emyth，切 App 时有概率把你拉回来。需要悬浮窗权限和常驻通知。")
+                    },
+                    trailingContent = {
+                        Switch(
+                            checked = settings.islandEnabled,
+                            onCheckedChange = { enabled ->
+                                vm.updateSettings(settings.copy(islandEnabled = enabled))
+                                dev.emyth.app.data.service.IslandPrefs.setEnabled(context, enabled)
+                                if (enabled) {
+                                    IslandService.start(context)
+                                } else {
+                                    IslandService.stop(context)
                                 }
                             }
                         )
