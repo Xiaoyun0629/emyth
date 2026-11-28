@@ -142,6 +142,11 @@ class IslandService : Service(), SavedStateRegistryOwner {
     private val handler = Handler(Looper.getMainLooper())
     private val collapseRunnable = Runnable { collapseInternal() }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val lifecycleRegistry = LifecycleRegistry(this).apply {
+        currentState = Lifecycle.State.RESUMED
+    }
+    override val lifecycle: Lifecycle
+        get() = lifecycleRegistry
     private val savedStateRegistryController = SavedStateRegistryController.create(this)
     override val savedStateRegistry: SavedStateRegistry
         get() = savedStateRegistryController.savedStateRegistry
@@ -353,13 +358,8 @@ class IslandService : Service(), SavedStateRegistryOwner {
 
     private fun showChatOverlay() {
         if (chatOverlayView != null) return
-        val lifecycleOwner = object : LifecycleOwner {
-            private val registry = LifecycleRegistry(this)
-            override val lifecycle: Lifecycle get() = registry
-            init { registry.currentState = Lifecycle.State.RESUMED }
-        }
         val composeView = ComposeView(this).apply {
-            setViewTreeLifecycleOwner(lifecycleOwner)
+            setViewTreeLifecycleOwner(this@IslandService)
             setViewTreeSavedStateRegistryOwner(this@IslandService)
             setContent {
                 RikkahubTheme {
