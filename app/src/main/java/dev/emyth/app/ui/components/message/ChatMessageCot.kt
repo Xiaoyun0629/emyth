@@ -8,6 +8,7 @@ package dev.emyth.app.ui.components.message
 
 import androidx.compose.ui.util.fastForEachIndexed
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.ui.isHumanThought
 
 /**
  * 思考步骤类型，用于分组 Reasoning 和 Tool
@@ -19,6 +20,10 @@ sealed interface ThinkingStep {
 
     data class ToolStep(
         val tool: UIMessagePart.Tool,
+    ) : ThinkingStep
+
+    data class HumanThoughtStep(
+        val text: String,
     ) : ThinkingStep
 }
 
@@ -46,8 +51,12 @@ fun List<UIMessagePart>.groupMessageParts(): List<MessagePartBlock> {
     }
 
     this.fastForEachIndexed { index, part ->
-        when (part) {
-            is UIMessagePart.Reasoning -> {
+        when {
+            part.isHumanThought() -> {
+                currentThinkingSteps.add(ThinkingStep.HumanThoughtStep((part as UIMessagePart.Text).text))
+            }
+
+            part is UIMessagePart.Reasoning -> {
                 currentThinkingSteps.add(ThinkingStep.ReasoningStep(part))
             }
 

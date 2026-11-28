@@ -118,6 +118,7 @@ import me.rerere.ai.ui.isEmptyUIMessage
 import me.rerere.ai.ui.recallPresentation
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.File02
+import me.rerere.hugeicons.stroke.Idea01
 import me.rerere.hugeicons.stroke.MusicNote03
 import me.rerere.hugeicons.stroke.PlayCircle
 import me.rerere.hugeicons.stroke.PauseCircle
@@ -480,6 +481,21 @@ private fun MessagePartsBlock(
                         collapsedAdaptiveWidth = isReasoningOnlyBlock,
                     ) { step ->
                         when (step) {
+                            is ThinkingStep.HumanThoughtStep -> {
+                                ChainOfThoughtStep(
+                                    icon = {
+                                        Icon(HugeIcons.Idea01, null, Modifier.size(16.dp))
+                                    },
+                                    label = {
+                                        Text("思考链", style = MaterialTheme.typography.titleSmall)
+                                    },
+                                    collapsedAdaptiveWidth = isReasoningOnlyBlock,
+                                    content = {
+                                        Text(step.text, style = MaterialTheme.typography.bodySmall)
+                                    },
+                                )
+                            }
+
                             is ThinkingStep.ReasoningStep -> {
                                 key(step.reasoning.createdAt) {
                                     ChatMessageReasoningStep(

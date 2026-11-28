@@ -52,6 +52,10 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import me.rerere.ai.ui.UIMessagePart
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewTreeLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import dev.emyth.app.ui.theme.RikkahubTheme
 import dev.emyth.app.ui.components.ai.IslandChatContent
 import org.koin.java.KoinJavaComponent.getKoin
@@ -342,7 +346,13 @@ class IslandService : Service() {
 
     private fun showChatOverlay() {
         if (chatOverlayView != null) return
+        val lifecycleOwner = object : LifecycleOwner {
+            private val registry = LifecycleRegistry(this)
+            override val lifecycle: Lifecycle get() = registry
+            init { registry.currentState = Lifecycle.State.RESUMED }
+        }
         val composeView = ComposeView(this).apply {
+            ViewTreeLifecycleOwner.set(this, lifecycleOwner)
             setContent {
                 RikkahubTheme {
                     IslandChatContent(onClose = { removeChatOverlay() })
