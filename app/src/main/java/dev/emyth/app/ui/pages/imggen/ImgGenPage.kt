@@ -100,6 +100,7 @@ import me.rerere.hugeicons.stroke.Colors
 import me.rerere.hugeicons.stroke.Copy01
 import me.rerere.hugeicons.stroke.Delete01
 import me.rerere.hugeicons.stroke.FloppyDisk
+import me.rerere.hugeicons.stroke.Folder01
 import me.rerere.hugeicons.stroke.Image03
 import me.rerere.hugeicons.stroke.Tools
 import dev.emyth.app.R
@@ -343,6 +344,7 @@ private fun InputBar(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var showSlotSheet by remember { mutableStateOf(false) }
     val imagePickerLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { selectedUris ->
             if (selectedUris.isNotEmpty()) {
@@ -389,6 +391,10 @@ private fun InputBar(
             textStyle = MaterialTheme.typography.bodySmall,
         )
 
+        if (showSlotSheet) {
+            ReferenceSlotSheet(vm = vm, onDismiss = { showSlotSheet = false })
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -420,6 +426,15 @@ private fun InputBar(
                 Icon(
                     imageVector = HugeIcons.Add01,
                     contentDescription = "Add reference image"
+                )
+            }
+
+            IconButton(
+                onClick = { showSlotSheet = true }
+            ) {
+                Icon(
+                    imageVector = HugeIcons.Folder01,
+                    contentDescription = "Reference image slots"
                 )
             }
 
@@ -461,6 +476,110 @@ private fun InputBar(
                         },
                         modifier = Modifier.size(20.dp)
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReferenceSlotSheet(
+    vm: ImgGenVM,
+    onDismiss: () -> Unit,
+) {
+    var slots by remember { mutableStateOf(vm.listReferenceSlots()) }
+    var slotName by remember { mutableStateOf("") }
+    val toaster = LocalToaster.current
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("参考图槽位", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "把当前参考图保存到槽位，之后可从槽位一键加载，锁定形象生图",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = slotName,
+                    onValueChange = { slotName = it },
+                    placeholder = { Text("槽位名，如：我的三视图") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                Surface(
+                    onClick = {
+                        if (vm.saveReferenceToSlot(slotName)) {
+                            toaster.show(message = "已保存到槽位 $slotName", type = ToastType.Success)
+                            slotName = ""
+                            slots = vm.listReferenceSlots()
+                        } else {
+                            toaster.show(message = "请先添加参考图", type = ToastType.Error)
+                        }
+                    },
+                    enabled = slotName.isNotBlank(),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.primary,
+                ) {
+                    Text(
+                        "保存",
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
+            }
+
+            if (slots.isEmpty()) {
+                Text(
+                    "还没有槽位，先点输入框旁边的加号添加参考图，再输入槽位名保存",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                slots.forEach { slot ->
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "${slot.name}（${slot.images.size} 张）",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                onClick = {
+                                    vm.loadReferenceFromSlot(slot.name)
+                                    toaster.show(message = "已加载槽位 ${slot.name}", type = ToastType.Success)
+                                    onDismiss()
+                                },
+                            ) {
+                                Text("加载")
+                            }
+                            IconButton(
+                                onClick = {
+                                    vm.deleteSlot(slot.name)
+                                    slots = vm.listReferenceSlots()
+                                },
+                            ) {
+                                Icon(HugeIcons.Delete01, "删除槽位", tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -124,6 +124,71 @@ class ImgGenVM(
         _referenceImages.value = emptyList()
     }
 
+    data class ReferenceSlot(val name: String, val images: List<String>)
+
+    private fun referenceSlotsDir(): File =
+        File(getApplication<Application>().filesDir, "reference_images")
+
+    fun listReferenceSlots(): List<ReferenceSlot> {
+        val root = referenceSlotsDir()
+        if (!root.exists()) return emptyList()
+        return root.listFiles()
+            ?.filter { it.isDirectory }
+            ?.sortedBy { it.name }
+            ?.map { dir ->
+                ReferenceSlot(
+                    name = dir.name,
+                    images = dir.listFiles()
+                        ?.filter { it.isFile }
+                        ?.sortedBy { it.name }
+                        ?.map { it.absolutePath }
+                        ?: emptyList()
+                )
+            }
+            ?: emptyList()
+    }
+
+    fun saveReferenceToSlot(slotName: String): Boolean {
+        val name = slotName.trim()
+        if (name.isBlank() || name.contains('/') || name.contains("..")) return false
+        if (_referenceImages.value.isEmpty()) return false
+        val dir = File(referenceSlotsDir(), name)
+        dir.mkdirs()
+        val ts = System.currentTimeMillis()
+        _referenceImages.value.forEachIndexed { i, src ->
+            runCatching {
+                val srcFile = File(src)
+                if (srcFile.exists()) {
+                    val ext = srcFile.extension.ifBlank { "png" }
+                    srcFile.copyTo(File(dir, "ref_${ts}_$i.$ext"), overwrite = true)
+                }
+            }
+        }
+        return true
+    }
+
+    fun loadReferenceFromSlot(slotName: String) {
+        val dir = File(referenceSlotsDir(), slotName)
+        val slotImages = dir.listFiles()?.filter { it.isFile }?.sortedBy { it.name } ?: return
+        viewModelScope.launch {
+            val copied = slotImages.mapNotNull { f ->
+                runCatching {
+                    val tmp = File(getApplication<Application>().cacheDir, "imggen_slot_${System.currentTimeMillis()}_${f.name}")
+                    f.copyTo(tmp, overwrite = true)
+                    tmp.absolutePath
+                }.getOrNull()
+            }
+            clearReferenceImages()
+            _referenceImages.value = copied.distinct().take(MAX_REFERENCE_IMAGES)
+        }
+    }
+
+    fun deleteSlot(slotName: String) {
+        val dir = File(referenceSlotsDir(), slotName)
+        dir.listFiles()?.forEach { it.delete() }
+        dir.delete()
+    }
+
     fun clearError() {
         _error.value = null
     }
