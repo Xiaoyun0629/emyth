@@ -56,6 +56,9 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import dev.emyth.app.ui.theme.RikkahubTheme
 import dev.emyth.app.ui.components.ai.IslandChatContent
 import org.koin.java.KoinJavaComponent.getKoin
@@ -351,8 +354,12 @@ class IslandService : Service() {
             override val lifecycle: Lifecycle get() = registry
             init { registry.currentState = Lifecycle.State.RESUMED }
         }
+        val savedStateRegistryOwner = object : SavedStateRegistryOwner {
+            override val savedStateRegistry: SavedStateRegistry = SavedStateRegistry()
+        }
         val composeView = ComposeView(this).apply {
             setViewTreeLifecycleOwner(lifecycleOwner)
+            setViewTreeSavedStateRegistryOwner(savedStateRegistryOwner)
             setContent {
                 RikkahubTheme {
                     IslandChatContent(onClose = { removeChatOverlay() })
