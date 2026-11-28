@@ -474,7 +474,7 @@ private fun MessagePartsBlock(
         when (block) {
             is MessagePartBlock.ThinkingBlock -> {
                 if (block.steps.isNotEmpty()) {
-                    val isReasoningOnlyBlock = block.steps.fastAll { it is ThinkingStep.ReasoningStep }
+                    val isReasoningOnlyBlock = block.steps.fastAll { it is ThinkingStep.ReasoningStep || it is ThinkingStep.HumanThoughtStep }
                     ChainOfThought(
                         modifier = Modifier.animateContentSize(),
                         steps = block.steps,
@@ -487,11 +487,11 @@ private fun MessagePartsBlock(
                                         Icon(HugeIcons.Idea01, null, Modifier.size(16.dp))
                                     },
                                     label = {
-                                        Text("思考链", style = MaterialTheme.typography.titleSmall)
+                                        Text("思考链", style = textStyle)
                                     },
                                     collapsedAdaptiveWidth = isReasoningOnlyBlock,
                                     content = {
-                                        Text(step.text, style = MaterialTheme.typography.bodySmall)
+                                        Text(step.text, style = textStyle)
                                     },
                                 )
                             }
