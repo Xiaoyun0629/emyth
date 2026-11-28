@@ -35,6 +35,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.Idea01
+import me.rerere.hugeicons.stroke.ArrowUp01
+import me.rerere.hugeicons.stroke.ArrowDown01
 import dev.emyth.app.ui.hooks.ChatInputState
 
 /** 输入框上方的"思考链"折叠输入区：展开后可写多行想法，发送时作为用户思考链带给 AI。 */
