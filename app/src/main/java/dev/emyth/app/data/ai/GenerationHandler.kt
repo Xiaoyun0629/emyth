@@ -216,7 +216,8 @@ class GenerationHandler(
                     val toolDef = toolsInternal.find { it.name == tool.toolName }
                     when {
                         // Auto-approve everything (lazy mode) -> skip approval
-                        settings.autoApproveAllTools -> tool
+                        // 但 ask_user 需要用户交互回答，不能被自动批准跳过，否则 execute 会抛 HITL 异常
+                        settings.autoApproveAllTools && tool.toolName != "ask_user" -> tool
 
                         // Tool needs approval (or global force confirm) and state is Auto -> set to Pending
                         (settings.forceConfirmToolCalls || toolDef?.needsApproval == true) && tool.approvalState is ToolApprovalState.Auto -> {

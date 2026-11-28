@@ -1775,6 +1775,31 @@ class LocalTools(
         }
     )
 
+    private fun createSetIslandScreenshotIntervalTool() = Tool(
+        name = "set_island_screenshot_interval",
+        needsApproval = false,
+        description = "设置灵动岛定时截屏查岗的间隔。interval_minutes=0 表示关闭。灵动岛开启后，每隔该分钟数会自动截屏，OCR 识别屏幕内容后发送给你查岗（看到用户当前正在看什么）。",
+        parameters = {
+            InputSchema.Obj(
+                properties = buildJsonObject {
+                    put("interval_minutes", buildJsonObject {
+                        put("type", "integer")
+                        put("description", "截屏间隔分钟数，0 表示关闭，范围 0-1440")
+                    })
+                },
+                required = listOf("interval_minutes")
+            )
+        },
+        execute = { args ->
+            val minutes = args.jsonObject["interval_minutes"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
+            if (minutes == null || minutes !in 0..1440) {
+                return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"interval_minutes 必须是 0-1440 的整数"}"""))
+            }
+            IslandService.setScreenshotInterval(context, minutes.toLong())
+            listOf(UIMessagePart.Text("""{"success":true,"interval_minutes":$minutes}"""))
+        },
+    )
+
     private fun createDeleteAssistantTool() = Tool(
         name = "delete_assistant",
         needsApproval = true,
@@ -1874,6 +1899,7 @@ class LocalTools(
         if (options.contains(LocalToolOption.Island)) {
             tools.add(createShowIslandTool())
             tools.add(createSetIslandPullBackTool())
+            tools.add(createSetIslandScreenshotIntervalTool())
         }
         if (options.contains(LocalToolOption.MessageRecall) && conversationId != null) {
             tools.add(createMessageRecallTool(conversationId))

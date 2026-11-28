@@ -56,6 +56,20 @@ import dev.emyth.app.ui.theme.RikkahubTheme
 import dev.emyth.app.ui.components.ai.IslandChatContent
 import org.koin.java.KoinJavaComponent.getKoin
 import kotlin.uuid.Uuid
+import android.graphics.Bitmap
+import java.io.File
+import java.io.FileOutputStream
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.Job
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import dev.emyth.app.data.ai.transformers.OcrTransformer
+import dev.emyth.app.data.ai.tools.local.AccessibilityServiceHandle
+import dev.emyth.app.service.RikkaAccessibilityService
 
 /**
  * 灵动岛：屏幕顶部常驻的黑色药丸悬浮窗。
@@ -70,7 +84,17 @@ class IslandService : Service() {
         const val ACTION_SHOW = "dev.emyth.app.ISLAND_SHOW"
         const val ACTION_COLLAPSE = "dev.emyth.app.ISLAND_COLLAPSE"
         const val ACTION_STOP = "dev.emyth.app.ISLAND_STOP"
+        const val ACTION_SET_INTERVAL = "dev.emyth.app.ISLAND_SET_INTERVAL"
+        const val EXTRA_INTERVAL_MINUTES = "interval_minutes"
         const val EXTRA_TEXT = "text"
+
+        fun setScreenshotInterval(context: Context, minutes: Long) {
+            val intent = Intent(context, IslandService::class.java).apply {
+                action = ACTION_SET_INTERVAL
+                putExtra(EXTRA_INTERVAL_MINUTES, minutes)
+            }
+            context.startService(intent)
+        }
 
         private const val PILL_WIDTH_DP = 112
         private const val PILL_HEIGHT_DP = 30
@@ -113,6 +137,8 @@ class IslandService : Service() {
 
     // 聊天浮窗
     private var chatOverlayView: View? = null
+    private var screenshotIntervalMinutes = 0L
+    private var screenshotJob: Job? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -122,6 +148,10 @@ class IslandService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             stopSelf()
+            return START_NOT_STICKY
+        }
+        if (intent?.action == ACTION_SET_INTERVAL) {
+            setScreenshotInterval(intent.getLongExtra(EXTRA_INTERVAL_MINUTES, 0L))
             return START_NOT_STICKY
         }
         startForegroundCompat()
@@ -142,6 +172,8 @@ class IslandService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         handler.removeCallbacks(collapseRunnable)
+        screenshotJob?.cancel()
+        screenshotJob = null
         removePill()
         removeChatOverlay()
         scope.cancel()
@@ -333,6 +365,59 @@ class IslandService : Service() {
     private fun removeChatOverlay() {
         chatOverlayView?.let { runCatching { windowManager.removeView(it) } }
         chatOverlayView = null
+    }
+
+    private fun setScreenshotInterval(minutes: Long) {
+        screenshotIntervalMinutes = minutes.coerceAtLeast(0L)
+        screenshotJob?.cancel()
+        screenshotJob = null
+        if (screenshotIntervalMinutes > 0) {
+            screenshotJob = scope.launch {
+                while (isActive) {
+                    delay(screenshotIntervalMinutes * 60_000L)
+                    captureAndSendScreenshot()
+                }
+            }
+        }
+    }
+
+    private suspend fun captureAndSendScreenshot() {
+        runCatching {
+            val outcome = AccessibilityServiceHandle.withService { svc ->
+                val res = svc.captureScreenshot(0)
+                when (res) {
+                    is RikkaAccessibilityService.ScreenshotOutcome.Failure ->
+                        buildJsonObject { put("error", res.reason) }
+                    is RikkaAccessibilityService.ScreenshotOutcome.Success -> {
+                        val file = File(cacheDir, "island_screen.png")
+                        FileOutputStream(file).use { os ->
+                            res.bitmap.compress(Bitmap.CompressFormat.PNG, 90, os)
+                        }
+                        res.bitmap.recycle()
+                        buildJsonObject { put("file_path", file.absolutePath) }
+                    }
+                }
+            }
+            val filePath = outcome.jsonObject["file_path"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
+            val ocrText = OcrTransformer.performOcr(UIMessagePart.Image(url = "file://$filePath"))
+            if (ocrText.isBlank()) return@runCatching
+            val chatService = getKoin().get<ChatService>()
+            val settingsStore = getKoin().get<SettingsStore>()
+            val conversationRepo = getKoin().get<ConversationRepository>()
+            val settings = settingsStore.settingsFlow.first()
+            val assistant = settings.getCurrentAssistant()
+            val recent = conversationRepo.getRecentConversations(assistant.id, 1)
+            val conversationId = recent.firstOrNull()?.id ?: run {
+                val newId = Uuid.random()
+                conversationRepo.insertConversation(Conversation.ofId(newId, assistant.id))
+                newId
+            }
+            chatService.sendMessage(
+                conversationId,
+                listOf(UIMessagePart.Text("【灵动岛截屏查岗】\n$ocrText")),
+                false,
+            )
+        }
     }
 
 
