@@ -482,16 +482,20 @@ private fun MessagePartsBlock(
                     ) { step ->
                         when (step) {
                             is ThinkingStep.HumanThoughtStep -> {
+                                val thinkingStyle = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = MaterialTheme.typography.bodySmall.fontSize * displaySettings.thinkingFontSizeRatio,
+                                    lineHeight = MaterialTheme.typography.bodySmall.lineHeight * displaySettings.thinkingFontSizeRatio,
+                                )
                                 ChainOfThoughtStep(
                                     icon = {
                                         Icon(HugeIcons.Idea01, null, Modifier.size(16.dp))
                                     },
                                     label = {
-                                        Text("思考链", color = MaterialTheme.colorScheme.secondary)
+                                        Text("思考链", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
                                     },
                                     collapsedAdaptiveWidth = isReasoningOnlyBlock,
                                     content = {
-                                        Text(step.text)
+                                        Text(step.text, style = thinkingStyle)
                                     },
                                 )
                             }
