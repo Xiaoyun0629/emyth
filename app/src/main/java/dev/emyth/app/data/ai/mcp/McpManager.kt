@@ -232,7 +232,8 @@ class McpManager(
 
     /** 合并用户自定义请求头与 OAuth Bearer 令牌。 */
     private fun McpServerConfig.resolveHeaders(): List<Pair<String, String>> {
-        val base = commonOptions.headers
+        // 对 header 名/值做 trim，避免用户配置时手滑带入空格导致「Unexpected char 0x20 in header name」
+        val base = commonOptions.headers.map { it.first.trim() to it.second }
         val token = commonOptions.oauth?.takeIf { it.enabled }?.accessToken
         val hasAuthHeader = base.any { it.first.equals("Authorization", ignoreCase = true) }
         return if (!token.isNullOrBlank() && !hasAuthHeader) {
