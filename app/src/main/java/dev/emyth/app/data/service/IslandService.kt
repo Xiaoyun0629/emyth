@@ -146,6 +146,7 @@ class IslandService : Service() {
             return START_NOT_STICKY
         }
         if (intent?.action == ACTION_SET_INTERVAL) {
+            startForegroundCompat()
             setScreenshotInterval(intent.getLongExtra(EXTRA_INTERVAL_MINUTES, 0L))
             return START_NOT_STICKY
         }
