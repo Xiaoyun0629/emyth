@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import com.petterp.floatingx.FloatingX
+import com.petterp.floatingx.compose.enableComposeSupport
 import com.petterp.floatingx.assist.FxGravity
 import com.petterp.floatingx.listener.control.IFxAppControl
 import dev.emyth.app.ui.theme.RikkahubTheme
@@ -39,6 +40,7 @@ fun FloatingWindow(
 
     DisposableEffect(context) {
         window = FloatingX.install {
+            enableComposeSupport()
             setTag(tag)
             setContext(context)
             setGravity(FxGravity.LEFT_OR_BOTTOM)
