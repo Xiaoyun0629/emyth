@@ -1,3 +1,12 @@
+/*
+ * Emyth
+ * 衍生自 RikkaHub (https://github.com/rikkahub/rikkahub)，原作者 RE
+ * 本项目基于 GNU AGPL v3 开源，详见根目录 LICENSE 文件
+ *
+ * 本文件（消息撤回）移植自 Orbis (https://github.com/AZHi-xinxin/Orbis)，
+ * 原作者 AZHi-xinxin，同样以 AGPL-3.0 许可分发。
+ */
+
 package me.rerere.ai.ui
 
 import me.rerere.ai.core.MessageRole

@@ -356,6 +356,10 @@ Emyth/
 
 详见 [LICENSE](LICENSE)。
 
+### 功能来源说明
+
+以下功能移植自 [Orbis](https://github.com/AZHi-xinxin/Orbis)（原作者 AZHi-xinxin，AGPL-3.0）：用户思考链、消息撤回、消息引用。其余代码均为 Emyth 基于橘瓣（RikkaHub 派生）自行实现。
+
 ---
 
 <div align="center">
