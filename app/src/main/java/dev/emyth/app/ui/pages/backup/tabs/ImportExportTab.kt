@@ -32,7 +32,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.dokar.sonner.ToastType
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import dev.emyth.app.R
@@ -53,7 +55,8 @@ fun ImportExportTab(
     onShowRestartDialog: () -> Unit
 ) {
     val toaster = LocalToaster.current
-    val scope = rememberCoroutineScope()
+    // 恢复/导出是长流程，用独立 scope，避免恢复途中页面重组导致 rememberCoroutineScope 失效（left the composition）
+    val scope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
     val context = LocalContext.current
     var isExporting by remember { mutableStateOf(false) }
     var isRestoring by remember { mutableStateOf(false) }
