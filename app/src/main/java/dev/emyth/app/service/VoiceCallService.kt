@@ -399,6 +399,11 @@ class VoiceCallService : Service(), KoinComponent {
      * 不再调用 asr.stop() (ASR 要持续跑到整场通话结束).
      */
     private fun sendCurrentMessage() {
+        // 闭麦打字等入口可能在 Service 刚 bind（尚未 start/初始化 conversationId）时就触发，先判空兜底
+        if (!::conversationId.isInitialized) {
+            Log.w(TAG, "conversationId 未初始化，忽略本次发送")
+            return
+        }
         val transcript = _uiState.value.userTranscript.trim()
         vadJob?.cancel()
 
