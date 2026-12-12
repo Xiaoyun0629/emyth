@@ -110,6 +110,7 @@ import dev.emyth.app.data.model.toMessageNode
 import dev.emyth.app.data.repository.ConversationRepository
 import dev.emyth.app.data.repository.FolderRepository
 import dev.emyth.app.data.repository.MemoryRepository
+import dev.emyth.app.data.dream.DreamEngine
 import dev.emyth.app.web.BadRequestException
 import dev.emyth.app.web.NotFoundException
 import dev.emyth.app.utils.applyPlaceholders
@@ -404,6 +405,42 @@ class ChatService(
 
     fun sendMessage(conversationId: Uuid, content: List<UIMessagePart>, answer: Boolean = true) {
         if (content.isEmptyInputMessage()) return
+
+        // 梦乡机制：睡着时不回复，除非被吵醒（紧急关键词或小概率）
+        val dreamSettings = settingsStore.settingsFlow.value
+        if (dreamSettings.dreamSetting.enabled && dreamSettings.sleepState.asleep) {
+            val messageText = content.filterIsInstance<UIMessagePart.Text>().joinToString("") { it.text }
+            val shouldWake = DreamEngine(context).shouldWakeUp(messageText, dreamSettings.dreamSetting, dreamSettings.sleepState)
+            if (!shouldWake) {
+                // 不吵醒：仅追加用户消息 + 一条提示，不触发回复
+                appScope.launch {
+                    val s = getOrCreateSession(conversationId)
+                    s.saveMutex.withLock {
+                        val latest = s.state.value
+                        val withUser = latest.copy(
+                            messageNodes = latest.messageNodes + UIMessage(
+                                role = MessageRole.USER,
+                                parts = content,
+                            ).toMessageNode(),
+                        )
+                        saveConversation(
+                            conversationId,
+                            withUser.copy(
+                                messageNodes = withUser.messageNodes + UIMessage(
+                                    role = MessageRole.SYSTEM,
+                                    parts = listOf(UIMessagePart.Text("他正在睡觉，晚点再来吧~")),
+                                ).toMessageNode(),
+                            ),
+                        )
+                    }
+                }
+                return
+            }
+            // 被吵醒：标记清醒，继续正常回复
+            appScope.launch {
+                settingsStore.update { it.copy(sleepState = it.sleepState.copy(asleep = false)) }
+            }
+        }
 
         val session = getOrCreateSession(conversationId)
         session.getJob()?.cancel()

@@ -39,6 +39,8 @@ import dev.emyth.app.data.ai.prompts.DEFAULT_SUGGESTION_PROMPT
 import dev.emyth.app.data.ai.prompts.DEFAULT_TITLE_PROMPT
 import dev.emyth.app.data.ai.prompts.DEFAULT_TRANSLATION_PROMPT
 import dev.emyth.app.data.ai.prompts.LEARNING_MODE_PROMPT
+import dev.emyth.app.data.dream.DreamSetting
+import dev.emyth.app.data.dream.SleepState
 import dev.emyth.app.data.model.Assistant
 import dev.emyth.app.data.model.Avatar
 import dev.emyth.app.data.model.ExternalMemory
@@ -676,6 +678,9 @@ data class Settings(
     val autoApproveAllTools: Boolean = false,
     // DeepSeek 工具 API Key（用于搜索/网页抓取/OCR 等独立接口，空则自动用 DeepSeek 供应商的 key）
     val deepseekToolsApiKey: String = "",
+    // 梦乡机制
+    val dreamSetting: DreamSetting = DreamSetting(),
+    val sleepState: SleepState = SleepState(),
 ) {
     companion object {
         // 构造一个用于初始化的settings, 但它不能用于保存，防止使用初始值存储
