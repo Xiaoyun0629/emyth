@@ -81,6 +81,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -268,8 +269,8 @@ fun ChainOfThoughtScope.ChatMessageToolStep(
 
         ToolNames.ZIP_FILES, ToolNames.WRITE_FILES -> {
             val zipName = arguments.getStringContent("zip_name") ?: ""
-            val fileCount = arguments.jsonObject.get("files")?.jsonArray?.size ?: 0
-            val editCount = arguments.jsonObject.get("edits")?.jsonArray?.size ?: 0
+            val fileCount = (arguments.jsonObject.get("files") as? JsonArray)?.size ?: 0
+            val editCount = (arguments.jsonObject.get("edits") as? JsonArray)?.size ?: 0
             val isEdit = arguments.getStringContent("base_files") == "previous" && editCount > 0
             when {
                 isEdit && zipName.isNotBlank() -> "✏️ $zipName ($editCount edits)"

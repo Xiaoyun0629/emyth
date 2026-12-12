@@ -37,8 +37,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.emyth.app.R
 import dev.emyth.app.ui.components.nav.BackButton
 import dev.emyth.app.ui.components.ui.CardGroup
+import dev.emyth.app.ui.components.ui.Select
 import dev.emyth.app.ui.components.ui.RiskConfirmDialog
 import dev.emyth.app.ui.context.LocalNavController
+import me.rerere.ai.provider.ProviderSetting
 import dev.emyth.app.data.service.ProactiveMessageService
 import dev.emyth.app.data.service.ProactiveMessageWorker
 import org.koin.compose.koinInject
@@ -146,6 +148,32 @@ fun SettingProactiveMessagePage(vm: SettingVM = koinInject()) {
                                 } else {
                                     Text("等待调度中...")
                                 }
+                            }
+                        )
+                    }
+                    // 主动消息专用 provider（绕过记忆网关直连）
+                    if (settings.proactiveMessageSetting.enabled) {
+                        val providers = settings.providers
+                        val currentProviderId = settings.proactiveMessageSetting.proactiveProviderId
+                        item(
+                            headlineContent = { Text("主动消息专用 Provider") },
+                            supportingContent = {
+                                Text("设置后主动消息用这个 Provider 直连（可绕过记忆网关），留空则跟随模型默认。")
+                                Select<ProviderSetting?>(
+                                    options = listOf<ProviderSetting?>(null) + providers,
+                                    selectedOption = providers.firstOrNull { it.id == currentProviderId },
+                                    onOptionSelected = { selected ->
+                                        vm.updateSettings(
+                                            settings.copy(
+                                                proactiveMessageSetting = settings.proactiveMessageSetting.copy(
+                                                    proactiveProviderId = selected?.id ?: ""
+                                                )
+                                            )
+                                        )
+                                    },
+                                    optionToString = { it?.name ?: "跟随模型默认" },
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
                             }
                         )
                     }

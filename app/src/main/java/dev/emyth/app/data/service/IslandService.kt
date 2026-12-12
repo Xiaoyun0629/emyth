@@ -266,6 +266,7 @@ class IslandService : Service() {
                         val loader = SingletonImageLoader.get(this@IslandService)
                         val request = ImageRequest.Builder(this@IslandService)
                             .data(avatar.url)
+                            .allowHardware(false)
                             .target(ImageViewTarget(imageView))
                             .build()
                         loader.execute(request)

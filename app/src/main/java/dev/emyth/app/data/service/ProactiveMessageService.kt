@@ -526,11 +526,13 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
 
                 // 获取历史消息（先过滤掉悬空的工具调用消息，避免 tool_use 结构不完整触发 400）
                 // 主动消息场景：强制限制到最近 10 条，避免 contextMessageSize=0（默认）时全量塞入导致上下文过长卡壳
-                val historyMessages = filterInvalidToolMessages(
-                    conversation?.currentMessages?.let {
-                        val limit = if (assistant.contextMessageSize > 0) assistant.contextMessageSize.coerceAtMost(10) else 10
-                        it.takeLast(limit)
-                    } ?: emptyList()
+                val historyMessages = filterSymbolSpamMessages(
+                    filterInvalidToolMessages(
+                        conversation?.currentMessages?.let {
+                            val limit = if (assistant.contextMessageSize > 0) assistant.contextMessageSize.coerceAtMost(10) else 10
+                            it.takeLast(limit)
+                        } ?: emptyList()
+                    )
                 )
 
                 // 构建系统提示词（包含记忆 + 上下文，都放在最后面避免被网关淹没）
@@ -571,7 +573,13 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                 )
 
                 // 直接调用 AI API 生成消息
-                val providerSetting = model.findProvider(settings.providers)
+                // 主动消息：如果设置了专用 provider（绕过记忆网关直连），用它；否则用模型默认
+                val providerSetting = if (proactiveSetting.proactiveProviderId.isNotBlank()) {
+                    settings.providers.firstOrNull { it.id == proactiveSetting.proactiveProviderId }
+                        ?: model.findProvider(settings.providers)
+                } else {
+                    model.findProvider(settings.providers)
+                }
                 if (providerSetting == null) {
                     Log.e(ProactiveMessageService.TAG, "No provider found for proactive message")
                     ProactiveMessageService.scheduleNext(this@ProactiveMessageTriggerService, proactiveSetting)
@@ -1026,6 +1034,25 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
             if (!hasPendingTools) return@filterNot false
             val hasResumableTool = tools.any { !it.isExecuted && it.approvalState.canResumeToolExecution() }
             !hasResumableTool
+        }
+    }
+
+    /**
+     * 过滤掉"纯符号刷屏"的历史消息（比如一直输出 ★ 这种），
+     * 避免 AI 在后续对话里学到重复输出符号。
+     */
+    private fun filterSymbolSpamMessages(messages: List<UIMessage>): List<UIMessage> {
+        return messages.filterNot { message ->
+            val text = message.parts
+                .filterIsInstance<UIMessagePart.Text>()
+                .joinToString("") { it.text }
+            if (text.isBlank()) return@filterNot false
+            val compact = text.filterNot { it.isWhitespace() }
+            if (compact.isEmpty()) return@filterNot false
+            // 字符种类极少（<=3 种），且非字母数字符号占比极高（>=80%），判定为符号刷屏
+            val symbolCount = compact.count { !it.isLetterOrDigit() }
+            val symbolRatio = symbolCount.toFloat() / compact.length
+            compact.toSet().size <= 3 && symbolRatio >= 0.8f
         }
     }
 
