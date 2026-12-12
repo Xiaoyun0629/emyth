@@ -674,6 +674,8 @@ data class Settings(
     val forceConfirmToolCalls: Boolean = true,
     val workflowHeadlessBlockSensitive: Boolean = true,
     val autoApproveAllTools: Boolean = false,
+    // DeepSeek 工具 API Key（用于搜索/网页抓取/OCR 等独立接口，空则自动用 DeepSeek 供应商的 key）
+    val deepseekToolsApiKey: String = "",
 ) {
     companion object {
         // 构造一个用于初始化的settings, 但它不能用于保存，防止使用初始值存储
