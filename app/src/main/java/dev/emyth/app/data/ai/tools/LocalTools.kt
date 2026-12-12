@@ -47,6 +47,7 @@ import dev.emyth.app.data.ai.mcp.McpCommonOptions
 import dev.emyth.app.data.ai.mcp.McpManager
 import dev.emyth.app.data.ai.mcp.McpServerConfig
 import dev.emyth.app.data.datastore.SettingsStore
+import dev.emyth.app.data.datastore.Settings
 import dev.emyth.app.data.datastore.getCurrentAssistant
 import dev.emyth.app.data.event.AppEventBus
 import dev.emyth.app.service.VoiceCallService
