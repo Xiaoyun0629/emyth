@@ -859,8 +859,11 @@ private fun MessagePartsBlock(
 }
  
 private fun isRenderEffectBlurSafe(): Boolean {
-    // vivo 部分机型 GPU 驱动对 RenderEffect 实时模糊支持不稳，
-    // 点开历史聊天记录时会 native 崩溃（SIGSEGV、无日志），故全系降级为半透明玻璃。
+    // RenderEffect 实时模糊存在 native 崩溃/栈溢出问题：
+    // - vivo/bbk：SIGSEGV（点开历史聊天记录）
+    // - Android 12/13 部分机型：RenderNode 递归栈溢出（prepareTreeImpl 512 帧）
+    // 保守策略：仅 Android 14+ 且非 vivo/bbk 启用，其余全降级为半透明玻璃。
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
     val manufacturer = Build.MANUFACTURER?.lowercase().orEmpty()
     return !manufacturer.contains("vivo") && !manufacturer.contains("bbk")
 }
