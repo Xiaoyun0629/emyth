@@ -723,8 +723,12 @@ data class DisplaySetting(
     val showModelName: Boolean = true,
     val showDateBelowName: Boolean = false,
     val showTokenUsage: Boolean = true,
+    // 消息字数显示（字符数）
+    val showCharCount: Boolean = true,
     val showThinkingContent: Boolean = true,
     val showHumanThoughtInput: Boolean = true,
+    // 输入框语音按钮开关（关闭后即使配置了 ASR 也不显示语音按钮）
+    val showVoiceButton: Boolean = true,
     val autoCloseThinking: Boolean = true,
     val showUpdates: Boolean = true,
     val showMessageJumper: Boolean = true,

@@ -180,6 +180,18 @@ fun SettingDisplayMessagePage(vm: SettingVM = koinViewModel()) {
                         },
                     )
                     item(
+                        headlineContent = { Text("消息字数") },
+                        supportingContent = { Text("在消息下方显示这条消息的字符数") },
+                        trailingContent = {
+                            Switch(
+                                checked = displaySetting.showCharCount,
+                                onCheckedChange = {
+                                    updateDisplaySetting(displaySetting.copy(showCharCount = it))
+                                }
+                            )
+                        },
+                    )
+                    item(
                         headlineContent = { Text(stringResource(R.string.setting_display_page_show_thinking_content_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_show_thinking_content_desc)) },
                         trailingContent = {
@@ -199,6 +211,18 @@ fun SettingDisplayMessagePage(vm: SettingVM = koinViewModel()) {
                                 checked = displaySetting.showHumanThoughtInput,
                                 onCheckedChange = {
                                     updateDisplaySetting(displaySetting.copy(showHumanThoughtInput = it))
+                                }
+                            )
+                        },
+                    )
+                    item(
+                        headlineContent = { Text("显示语音按钮") },
+                        supportingContent = { Text("关闭后输入框不再显示语音录制按钮（避免误触）") },
+                        trailingContent = {
+                            Switch(
+                                checked = displaySetting.showVoiceButton,
+                                onCheckedChange = {
+                                    updateDisplaySetting(displaySetting.copy(showVoiceButton = it))
                                 }
                             )
                         },

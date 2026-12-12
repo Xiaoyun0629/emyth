@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.toJavaLocalDateTime
 import me.rerere.ai.ui.UIMessage
+import me.rerere.ai.ui.UIMessagePart
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.Clock02
 import me.rerere.hugeicons.stroke.Download04
@@ -120,6 +121,18 @@ fun ChatMessageNerdLine(
                                 Text(text = "${seconds}s")
                             }
                         )
+                    }
+                }
+                // 字数（字符数）
+                if (settings.showCharCount) {
+                    val charCount = message.parts
+                        .filterIsInstance<UIMessagePart.Text>()
+                        .joinToString("") { it.text }
+                        .replace(Regex("\\[zip:[^\\]]*]"), "")
+                        .trim()
+                        .length
+                    if (charCount > 0) {
+                        Text(text = "$charCount 字")
                     }
                 }
             }

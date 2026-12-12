@@ -14,6 +14,7 @@ import me.rerere.hugeicons.stroke.Brain01
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -128,6 +129,10 @@ private fun AssistantMemoryContent(
         }
     }
     var pendingDeleteMemory by remember { mutableStateOf<AssistantMemory?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf(setOf<Int>()) }
+    var pendingBatchDelete by remember { mutableStateOf(false) }
     var showExternalMemoryPicker by remember { mutableStateOf(false) }
 
     // 记忆对话框
@@ -279,33 +284,45 @@ private fun AssistantMemoryContent(
             )
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp)
+        TextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = { Text("搜索记忆...") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = stringResource(R.string.assistant_page_manage_memory_title),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier
-                    .padding(bottom = 8.dp)
-                    .align(Alignment.CenterStart)
             )
-
-            IconButton(
-                onClick = {
-                    memoryDialogState.open(AssistantMemory(0, ""))
-                },
-                modifier = Modifier.align(Alignment.CenterEnd)
-            ) {
-                Icon(
-                    imageVector = HugeIcons.Add01,
-                    contentDescription = null
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (selectionMode) {
+                    TextButton(onClick = {
+                        selectionMode = false
+                        selectedIds = emptySet()
+                    }) { Text("取消") }
+                    TextButton(onClick = { pendingBatchDelete = true }, enabled = selectedIds.isNotEmpty()) {
+                        Text("删除(${selectedIds.size})")
+                    }
+                } else {
+                    TextButton(onClick = { selectionMode = true }) { Text("多选") }
+                    IconButton(onClick = { memoryDialogState.open(AssistantMemory(0, "")) }) {
+                        Icon(imageVector = HugeIcons.Add01, contentDescription = null)
+                    }
+                }
             }
         }
 
-        memories.fastForEach { memory ->
+        val filteredMemories = if (searchQuery.isBlank()) memories
+        else memories.filter { it.content.contains(searchQuery, ignoreCase = true) }
+
+        filteredMemories.fastForEach { memory ->
             key(memory.id) {
                 MemoryItem(
                     memory = memory,
@@ -314,6 +331,11 @@ private fun AssistantMemoryContent(
                     },
                     onDeleteMemory = {
                         pendingDeleteMemory = it
+                    },
+                    selectionMode = selectionMode,
+                    isSelected = memory.id in selectedIds,
+                    onToggleSelect = {
+                        selectedIds = if (memory.id in selectedIds) selectedIds - memory.id else selectedIds + memory.id
                     }
                 )
             }
@@ -336,6 +358,23 @@ private fun AssistantMemoryContent(
                 maxLines = 8,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+    )
+
+    RikkaConfirmDialog(
+        show = pendingBatchDelete,
+        title = "删除所选记忆",
+        confirmText = stringResource(R.string.confirm),
+        dismissText = stringResource(R.string.cancel),
+        onConfirm = {
+            memories.filter { it.id in selectedIds }.forEach { onDeleteMemory(it) }
+            selectedIds = emptySet()
+            selectionMode = false
+            pendingBatchDelete = false
+        },
+        onDismiss = { pendingBatchDelete = false },
+        text = {
+            Text("确定删除选中的 ${selectedIds.size} 条记忆吗？此操作不可撤销。")
         }
     )
 
@@ -425,10 +464,15 @@ private fun ExternalMemoryPickerDialog(
 private fun MemoryItem(
     memory: AssistantMemory,
     onEditMemory: (AssistantMemory) -> Unit,
-    onDeleteMemory: (AssistantMemory) -> Unit
+    onDeleteMemory: (AssistantMemory) -> Unit,
+    selectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onToggleSelect: (() -> Unit)? = null
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = selectionMode) { onToggleSelect?.invoke() },
         colors = CustomColors.cardColorsOnSurfaceContainer
     ) {
         Row(
@@ -438,6 +482,12 @@ private fun MemoryItem(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (selectionMode) {
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = { onToggleSelect?.invoke() }
+                )
+            }
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -454,18 +504,20 @@ private fun MemoryItem(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            IconButton(
-                onClick = { onEditMemory(memory) }
-            ) {
-                Icon(HugeIcons.PencilEdit01, null)
-            }
-            IconButton(
-                onClick = { onDeleteMemory(memory) }
-            ) {
-                Icon(
-                    HugeIcons.Delete01,
-                    stringResource(R.string.assistant_page_delete)
-                )
+            if (!selectionMode) {
+                IconButton(
+                    onClick = { onEditMemory(memory) }
+                ) {
+                    Icon(HugeIcons.PencilEdit01, null)
+                }
+                IconButton(
+                    onClick = { onDeleteMemory(memory) }
+                ) {
+                    Icon(
+                        HugeIcons.Delete01,
+                        stringResource(R.string.assistant_page_delete)
+                    )
+                }
             }
         }
     }

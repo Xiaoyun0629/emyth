@@ -618,7 +618,7 @@ fun ChatInput(
 
                             // Voice button: click to record, click again to stop and send
                             // 通话进行中禁用, 避免两路麦克风冲突
-                            if ((asrState.isAvailable || asrState.isRecording) && !isVoiceCallActive) {
+                            if (settings.displaySetting.showVoiceButton && (asrState.isAvailable || asrState.isRecording) && !isVoiceCallActive) {
                                 ActionIconButton(
                                     onClick = {
                                         when (asrState.status) {
