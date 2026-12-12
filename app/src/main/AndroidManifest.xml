@@ -223,6 +223,15 @@
       </intent-filter>
     </receiver>
 
+    <receiver
+      android:name=".data.dream.DreamReceiver"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="dev.emyth.app.dream.CHECK_SLEEP" />
+        <action android:name="dev.emyth.app.dream.DREAM" />
+      </intent-filter>
+    </receiver>
+
 
     <!-- Proactive Message Trigger Service -->
     <service

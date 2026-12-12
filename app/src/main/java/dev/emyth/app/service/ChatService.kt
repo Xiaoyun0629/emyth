@@ -442,6 +442,17 @@ class ChatService(
             }
         }
 
+        // 梦乡开启时，每次发消息都重新调度今晚的入睡检查
+        if (dreamSettings.dreamSetting.enabled) {
+            runCatching {
+                dev.emyth.app.data.dream.DreamScheduler.scheduleSleepCheck(
+                    context,
+                    dreamSettings.dreamSetting.sleepHour,
+                    dreamSettings.dreamSetting.sleepMinute,
+                )
+            }
+        }
+
         val session = getOrCreateSession(conversationId)
         session.getJob()?.cancel()
 
