@@ -706,6 +706,7 @@ private fun TTSProviderItem(
                             is TTSProviderSetting.MiMo -> "MiMo"
                             is TTSProviderSetting.ElevenLabs -> "ElevenLabs"
                             is TTSProviderSetting.DeepSeek -> "DeepSeek"
+                            is TTSProviderSetting.Custom -> "自定义"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

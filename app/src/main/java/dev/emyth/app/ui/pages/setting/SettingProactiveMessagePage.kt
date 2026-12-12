@@ -162,12 +162,12 @@ fun SettingProactiveMessagePage(vm: SettingVM = koinInject()) {
                                 Text("设置后主动消息用这个 Provider 直连（可绕过记忆网关），留空则跟随模型默认。")
                                 Select<ProviderSetting?>(
                                     options = listOf<ProviderSetting?>(null) + providers,
-                                    selectedOption = providers.firstOrNull { it.id == currentProviderId },
+                                    selectedOption = providers.firstOrNull { it.id.toString() == currentProviderId },
                                     onOptionSelected = { selected ->
                                         vm.updateSettings(
                                             settings.copy(
                                                 proactiveMessageSetting = settings.proactiveMessageSetting.copy(
-                                                    proactiveProviderId = selected?.id ?: ""
+                                                    proactiveProviderId = selected?.id?.toString() ?: ""
                                                 )
                                             )
                                         )

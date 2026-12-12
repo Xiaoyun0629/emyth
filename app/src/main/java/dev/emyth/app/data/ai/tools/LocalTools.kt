@@ -1260,6 +1260,7 @@ class LocalTools(
                                 is TTSProviderSetting.ElevenLabs -> p.baseUrl
                                 is TTSProviderSetting.DeepSeek -> p.baseUrl
                                 is TTSProviderSetting.SystemTTS -> "(系统TTS)"
+                                is TTSProviderSetting.Custom -> p.baseUrl
                             }
                             "- ${p.name} → $url"
                         }
@@ -1284,7 +1285,8 @@ class LocalTools(
                             "mimo" -> TTSProviderSetting.MiMo(name = name, apiKey = apiKey, baseUrl = baseUrl.ifBlank { "https://api.xiaomimimo.com/v1" })
                             "elevenlabs" -> TTSProviderSetting.ElevenLabs(name = name, apiKey = apiKey, baseUrl = baseUrl.ifBlank { "https://api.elevenlabs.io/v1" })
                             "deepseek" -> TTSProviderSetting.DeepSeek(name = name, apiKey = apiKey, baseUrl = baseUrl.ifBlank { "https://api.deepseek.com/v1" })
-                            else -> return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"未知 TTS 类型 $type，可选 openai/gemini/system/minimax/qwen/groq/xai/mimo/elevenlabs/deepseek"}"""))
+                            "custom" -> TTSProviderSetting.Custom(name = name, apiKey = apiKey, baseUrl = baseUrl.ifBlank { "https://api.fish.audio/v1" })
+                            else -> return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"未知 TTS 类型 $type，可选 openai/gemini/system/minimax/qwen/groq/xai/mimo/elevenlabs/deepseek/custom"}"""))
                         }
                         store.update { st -> st.copy(ttsProviders = st.ttsProviders.filterNot { it.name == name } + provider) }
                         listOf(UIMessagePart.Text("""{"success":true,"name":"$name","type":"$type"}"""))
@@ -1312,6 +1314,7 @@ class LocalTools(
                                 is TTSProviderSetting.MiMo -> target.copy(apiKey = value)
                                 is TTSProviderSetting.ElevenLabs -> target.copy(apiKey = value)
                                 is TTSProviderSetting.DeepSeek -> target.copy(apiKey = value)
+                                is TTSProviderSetting.Custom -> target.copy(apiKey = value)
                                 is TTSProviderSetting.SystemTTS -> target
                             }
                             "baseUrl" -> when (target) {
@@ -1324,6 +1327,7 @@ class LocalTools(
                                 is TTSProviderSetting.MiMo -> target.copy(baseUrl = value)
                                 is TTSProviderSetting.ElevenLabs -> target.copy(baseUrl = value)
                                 is TTSProviderSetting.DeepSeek -> target.copy(baseUrl = value)
+                                is TTSProviderSetting.Custom -> target.copy(baseUrl = value)
                                 is TTSProviderSetting.SystemTTS -> target
                             }
                             "name" -> target.copyProvider(name = value)

@@ -583,7 +583,7 @@ class ProactiveMessageTriggerService : android.app.Service(), KoinComponent {
                 // 直接调用 AI API 生成消息
                 // 主动消息：如果设置了专用 provider（绕过记忆网关直连），用它；否则用模型默认
                 val providerSetting = if (proactiveSetting.proactiveProviderId.isNotBlank()) {
-                    settings.providers.firstOrNull { it.id == proactiveSetting.proactiveProviderId }
+                    settings.providers.firstOrNull { it.id.toString() == proactiveSetting.proactiveProviderId }
                         ?: model.findProvider(settings.providers)
                 } else {
                     model.findProvider(settings.providers)
