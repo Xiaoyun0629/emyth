@@ -167,6 +167,8 @@ import dev.emyth.app.ui.pages.translator.TranslatorPage
 import dev.emyth.app.ui.pages.voice.IncomingCallPage
  import dev.emyth.app.ui.pages.voice.VoiceCallPage
 import dev.emyth.app.ui.pages.voice.VoiceFavoritePage
+import dev.emyth.app.ui.pages.dream.DreamLogPage
+import dev.emyth.app.ui.pages.dream.DreamSettingPage
 import dev.emyth.app.service.VoiceCallService
 import dev.emyth.app.ui.pages.webview.WebViewPage
 import dev.emyth.app.ui.theme.LocalDarkMode
@@ -623,6 +625,14 @@ class RouteActivity : ComponentActivity() {
                                 VoiceFavoritePage()
                             }
 
+                            entry<Screen.DreamSetting> {
+                                DreamSettingPage()
+                            }
+
+                            entry<Screen.DreamLog> {
+                                DreamLogPage()
+                            }
+
                             entry<Screen.SettingSpeech> {
                                 SettingSpeechPage()
                             }
@@ -969,6 +979,12 @@ sealed interface Screen : NavKey {
     @Serializable
     data object Favorite : Screen
     data object VoiceFavorite : Screen
+
+    @Serializable
+    data object DreamSetting : Screen
+
+    @Serializable
+    data object DreamLog : Screen
 
     @Serializable
     data object Assistant : Screen

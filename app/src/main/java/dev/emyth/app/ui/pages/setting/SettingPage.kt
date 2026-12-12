@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.rerere.hugeicons.HugeIcons
 import me.rerere.hugeicons.stroke.AiMagic
+import me.rerere.hugeicons.stroke.Sparkles
 import me.rerere.hugeicons.stroke.Mic01
 import me.rerere.hugeicons.stroke.Alert01
 import me.rerere.hugeicons.stroke.CloudServer
@@ -217,6 +218,12 @@ fun SettingPage(vm: SettingVM = koinViewModel()) {
                         leadingContent = { Icon(HugeIcons.Mic01, null) },
                         supportingContent = { Text("收藏的 AI 语音，随时回听") },
                         headlineContent = { Text("语音收藏") },
+                    )
+                    item(
+                        onClick = { navController.navigate(Screen.DreamSetting) },
+                        leadingContent = { Icon(HugeIcons.Sparkles, null) },
+                        supportingContent = { Text("睡眠、做梦、被吵醒") },
+                        headlineContent = { Text("梦乡") },
                     )
                     item(
                         onClick = { navController.navigate(Screen.SettingSecurity) },
