@@ -13,6 +13,7 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -173,6 +174,30 @@ fun SettingProactiveMessagePage(vm: SettingVM = koinInject()) {
                                     },
                                     optionToString = { it?.name ?: "跟随模型默认" },
                                     modifier = Modifier.padding(top = 8.dp),
+                                )
+                            }
+                        )
+                    }
+                    // 主动消息提示词（像留给机的小纸条）
+                    if (settings.proactiveMessageSetting.enabled) {
+                        item(
+                            headlineContent = { Text("主动消息提示词（小纸条）") },
+                            supportingContent = {
+                                Text("自定义主动发消息时的指令，留空则用系统默认。不想让 AI 发消息时，让它回复 [PASS]。")
+                                OutlinedTextField(
+                                    value = settings.proactiveMessageSetting.proactivePrompt,
+                                    onValueChange = { value ->
+                                        vm.updateSettings(
+                                            settings.copy(
+                                                proactiveMessageSetting = settings.proactiveMessageSetting.copy(
+                                                    proactivePrompt = value
+                                                )
+                                            )
+                                        )
+                                    },
+                                    placeholder = { Text("比如：想我、关心我、或突然想到什么，就发条消息告诉我。") },
+                                    minLines = 3,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                                 )
                             }
                         )
