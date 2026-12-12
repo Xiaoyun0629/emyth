@@ -64,6 +64,7 @@ fun TTSProviderConfigure(
                         is TTSProviderSetting.MiMo -> "MiMo"
                         is TTSProviderSetting.ElevenLabs -> "ElevenLabs"
                         is TTSProviderSetting.DeepSeek -> "DeepSeek"
+                        is TTSProviderSetting.Custom -> "自定义"
                     },
                     onValueChange = {},
                     readOnly = true,
@@ -93,6 +94,7 @@ fun TTSProviderConfigure(
                                         TTSProviderSetting.MiMo::class -> "MiMo"
                                         TTSProviderSetting.ElevenLabs::class -> "ElevenLabs"
                                         TTSProviderSetting.DeepSeek::class -> "DeepSeek"
+                                        TTSProviderSetting.Custom::class -> "自定义"
                                         else -> providerClass.simpleName ?: "Unknown"
                                     }
                                 )
@@ -150,6 +152,11 @@ fun TTSProviderConfigure(
                                         name = "DeepSeek TTS"
                                     )
 
+                                    TTSProviderSetting.Custom::class -> TTSProviderSetting.Custom(
+                                        id = setting.id,
+                                        name = "自定义 TTS"
+                                    )
+
                                     else -> setting
                                 }
                                 onValueChange(newSetting)
@@ -187,6 +194,7 @@ fun TTSProviderConfigure(
             is TTSProviderSetting.MiMo -> MiMoTTSConfiguration(setting, onValueChange)
             is TTSProviderSetting.ElevenLabs -> ElevenLabsTTSConfiguration(setting, onValueChange)
             is TTSProviderSetting.DeepSeek -> DeepSeekTTSConfiguration(setting, onValueChange)
+            is TTSProviderSetting.Custom -> CustomTTSConfiguration(setting, onValueChange)
         }
     }
 }
@@ -1188,5 +1196,57 @@ private fun DeepSeekTTSConfiguration(
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun CustomTTSConfiguration(
+    setting: TTSProviderSetting.Custom,
+    onValueChange: (TTSProviderSetting) -> Unit
+) {
+    FormItem(
+        label = { Text(stringResource(R.string.setting_tts_page_api_key)) },
+        description = { Text(stringResource(R.string.setting_tts_page_api_key_description)) }
+    ) {
+        OutlinedTextField(
+            value = setting.apiKey,
+            onValueChange = { newApiKey -> onValueChange(setting.copy(apiKey = newApiKey)) },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text(stringResource(R.string.setting_tts_page_api_key_placeholder_openai)) },
+        )
+    }
+    FormItem(
+        label = { Text(stringResource(R.string.setting_tts_page_base_url)) },
+        description = { Text(stringResource(R.string.setting_tts_page_base_url_description)) }
+    ) {
+        OutlinedTextField(
+            value = setting.baseUrl,
+            onValueChange = { newBaseUrl -> onValueChange(setting.copy(baseUrl = newBaseUrl)) },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text(stringResource(R.string.setting_tts_page_base_url_placeholder)) }
+        )
+    }
+    FormItem(
+        label = { Text(stringResource(R.string.setting_tts_page_model)) },
+        description = { Text(stringResource(R.string.setting_tts_page_model_description)) }
+    ) {
+        OutlinedTextField(
+            value = setting.model,
+            onValueChange = { newModel -> onValueChange(setting.copy(model = newModel)) },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("如 tts-1") }
+        )
+    }
+    FormItem(
+        label = { Text(stringResource(R.string.setting_tts_page_voice)) },
+        description = { Text("语音 ID（如 Fish Audio / Cartesia 的 voice id）") }
+    ) {
+        OutlinedTextField(
+            value = setting.voice,
+            onValueChange = { newVoice -> onValueChange(setting.copy(voice = newVoice)) },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("voice id") }
+        )
     }
 }

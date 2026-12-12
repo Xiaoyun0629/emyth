@@ -233,6 +233,27 @@ sealed class TTSProviderSetting {
         }
     }
 
+    @Serializable
+    @SerialName("custom")
+    data class Custom(
+        override var id: Uuid = Uuid.random(),
+        override var name: String = "自定义 TTS",
+        val apiKey: String = "",
+        val baseUrl: String = "https://api.fish.audio/v1",
+        val model: String = "tts-1",
+        val voice: String = ""
+    ) : TTSProviderSetting() {
+        override fun copyProvider(
+            id: Uuid,
+            name: String,
+        ): TTSProviderSetting {
+            return this.copy(
+                id = id,
+                name = name,
+            )
+        }
+    }
+
     companion object {
         val Types by lazy {
             listOf(
@@ -246,6 +267,7 @@ sealed class TTSProviderSetting {
                 MiMo::class,
                 ElevenLabs::class,
                 DeepSeek::class,
+                Custom::class,
             )
         }
     }
