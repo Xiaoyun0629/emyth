@@ -56,12 +56,18 @@ object DeepSeekImporter {
         var missingAttachments = 0
         ZipFile(file).use { zip ->
             val manifest = zip.readObject("manifest.json")
-            require((manifest["export_format_version"] as? JsonPrimitive)?.intOrNull == 3) {
+            val formatVersion = (manifest["export_format_version"] ?: manifest["exportformatversion"]) as? JsonPrimitive
+            require(formatVersion?.intOrNull == 3) {
                 "Unsupported DeepSeek export format (expected version 3)"
             }
             val entries = zip.entries().asSequence().filter {
-                !it.isDirectory && it.name.startsWith("chat_sessions/") &&
-                    it.name.removePrefix("chat_sessions/").let { name -> '/' !in name && name.endsWith(".json") }
+                if (it.isDirectory) return@filter false
+                val prefix = when {
+                    it.name.startsWith("chat_sessions/") -> "chat_sessions/"
+                    it.name.startsWith("chatsessions/") -> "chatsessions/"
+                    else -> return@filter false
+                }
+                it.name.removePrefix(prefix).let { name -> '/' !in name && name.endsWith(".json") }
             }.toList()
             require(entries.isNotEmpty()) { "No chat sessions found in DeepSeek export" }
 
