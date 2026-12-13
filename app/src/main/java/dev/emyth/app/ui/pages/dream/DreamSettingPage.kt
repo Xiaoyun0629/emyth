@@ -78,7 +78,7 @@ fun DreamSettingPage(vm: SettingVM = koinViewModel()) {
                         trailingContent = {
                             Switch(
                                 checked = dreamSetting.enabled,
-                                onCheckedChange = { update { it.copy(enabled = it) } },
+                                onCheckedChange = { checked -> update { it.copy(enabled = checked) } },
                             )
                         },
                     )

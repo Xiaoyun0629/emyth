@@ -15,7 +15,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import dev.emyth.app.data.datastore.SettingsStore
-import dev.emyth.app.data.service.ProactiveMessageService
+import dev.emyth.app.data.repository.ConversationRepository
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import org.koin.java.KoinJavaComponent.getKoin
 
 private const val TAG = "DreamReceiver"
@@ -38,6 +40,25 @@ class DreamReceiver : BroadcastReceiver() {
         }
     }
 
+    private suspend fun getLastMessageTimeMs(): Long {
+        return try {
+            val store = getKoin().get<SettingsStore>()
+            val settings = store.settingsFlow.first()
+            val conversationRepository = getKoin().get<ConversationRepository>()
+            val recent = conversationRepository.getRecentConversations(settings.assistantId, limit = 1)
+            if (recent.isEmpty()) {
+                0L
+            } else {
+                val full = conversationRepository.getConversationById(recent.first().id)
+                full?.messageNodes?.lastOrNull()?.messages?.lastOrNull()?.createdAt
+                    ?.toInstant(TimeZone.currentSystemDefault())?.toEpochMilliseconds() ?: 0L
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "getLastMessageTimeMs failed", e)
+            0L
+        }
+    }
+
     private suspend fun checkSleep(context: Context) {
         val store = getKoin().get<SettingsStore>()
         val settings = store.settingsFlow.first()
@@ -46,7 +67,7 @@ class DreamReceiver : BroadcastReceiver() {
         if (settings.sleepState.asleep) return // 已经睡着了
 
         // 检查是否已经 idle（多久没消息）
-        val lastMsg = ProactiveMessageService.getLastMessageTimeMs()
+        val lastMsg = getLastMessageTimeMs()
         val idleMs = if (lastMsg > 0) System.currentTimeMillis() - lastMsg else Long.MAX_VALUE
         val idleThreshold = dreamSetting.idleMinutes * 60_000L
         if (idleMs < idleThreshold) {
