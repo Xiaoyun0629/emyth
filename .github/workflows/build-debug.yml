@@ -69,3 +69,13 @@ jobs:
           name: apk
           path: |
             app/build/outputs/apk/lock/*.apk
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          files: app/build/outputs/apk/lock/*.apk
+          prerelease: false
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
