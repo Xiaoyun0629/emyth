@@ -43,36 +43,7 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleLock --no-daemon
 
-      - name: Upload to server (分片)
-        env:
-          APK_UPLOAD_TOKEN: ${{ secrets.APK_UPLOAD_TOKEN }}
-        run: |
-          APK=$(ls app/build/outputs/apk/lock/*.apk | head -1)
-          if [ -z "$APK_UPLOAD_TOKEN" ]; then
-            echo "APK_UPLOAD_TOKEN 未配置，跳过上传服务器"
-            exit 0
-          fi
-          BASE=$(basename "$APK")
-          echo "分片上传 $APK 到服务器 120.76.178.0"
-          split -b 5M "$APK" /tmp/apk_part_
-          i=0
-          for part in /tmp/apk_part_*; do
-            curl -f -X POST \
-              --connect-timeout 30 \
-              --max-time 120 \
-              --retry 10 \
-              --retry-delay 5 \
-              -H "Authorization: Bearer $APK_UPLOAD_TOKEN" \
-              --data-binary "@$part" \
-              "http://120.76.178.0:8080/part/$BASE.$i" || echo "分片 $i 失败"
-            i=$((i+1))
-          done
-          curl -f -X POST \
-            --connect-timeout 30 \
-            --max-time 120 \
-            --retry 3 \
-            -H "Authorization: Bearer $APK_UPLOAD_TOKEN" \
-            "http://120.76.178.0:8080/merge/$BASE" || echo "合并失败"
+      # 跨境上传已弃用（改用 artifact + 服务器 pull_apk.sh）
 
       - name: Upload APK
         continue-on-error: true
