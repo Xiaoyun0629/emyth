@@ -88,17 +88,33 @@ class DreamEngine(private val context: Context) {
                 messages = listOf(UIMessage.user(prompt)),
                 params = TextGenerationParams(model = model, reasoningLevel = ReasoningLevel.OFF),
             )
-            val dreamText = result.choices.firstOrNull()?.message?.toText()?.trim().orEmpty()
-            if (dreamText.isBlank()) {
+            val raw = result.choices.firstOrNull()?.message?.toText()?.trim().orEmpty()
+            if (raw.isBlank()) {
                 null
             } else {
+                val content = extractBetween(raw, "【梦】", "【梦痕】")?.ifBlank { raw } ?: raw
+                val trail = extractBetween(raw, "【梦痕】", "【惊醒】")?.trim()?.take(20) ?: ""
+                val nightmareMark = extractBetween(raw, "【惊醒】", null)?.trim() ?: ""
+                val nightmare = nightmareMark.contains("是") && !nightmareMark.contains("否")
                 Dream(
                     id = java.util.UUID.randomUUID().toString(),
-                    content = dreamText,
+                    content = content.trim(),
                     createdAt = System.currentTimeMillis(),
                     sleepMinutes = sleepMinutes,
+                    trail = trail,
+                    nightmare = nightmare,
                 )
             }
         }.getOrNull()
+    }
+
+    /** 截取两个标记之间的文本；end 为 null 时取到结尾 */
+    private fun extractBetween(text: String, start: String, end: String?): String? {
+        val startIdx = text.indexOf(start)
+        if (startIdx == -1) return null
+        val from = startIdx + start.length
+        val endIdx = end?.let { text.indexOf(it, from) } ?: text.length
+        if (endIdx == -1) return null
+        return text.substring(from, endIdx).trim()
     }
 }

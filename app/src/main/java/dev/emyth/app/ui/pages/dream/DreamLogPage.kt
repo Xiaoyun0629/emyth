@@ -113,6 +113,22 @@ private fun DreamCard(dream: Dream) {
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 8.dp),
             )
+            if (dream.trail.isNotBlank()) {
+                Text(
+                    "醒来只记得：${dream.trail}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            if (dream.nightmare) {
+                Text(
+                    "（噩梦 · 惊醒）",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
         }
     }
 }

@@ -412,7 +412,7 @@ class ChatService(
             val messageText = content.filterIsInstance<UIMessagePart.Text>().joinToString("") { it.text }
             val shouldWake = DreamEngine(context).shouldWakeUp(messageText, dreamSettings.dreamSetting, dreamSettings.sleepState)
             if (!shouldWake) {
-                // 不吵醒：仅追加用户消息 + 一条提示，不触发回复
+                // 不吵醒：把话攒下，追加一条轻提示，不触发回复
                 appScope.launch {
                     val s = getOrCreateSession(conversationId)
                     s.saveMutex.withLock {
@@ -428,17 +428,37 @@ class ChatService(
                             withUser.copy(
                                 messageNodes = withUser.messageNodes + UIMessage(
                                     role = MessageRole.SYSTEM,
-                                    parts = listOf(UIMessagePart.Text("他正在睡觉，晚点再来吧~")),
+                                    parts = listOf(UIMessagePart.Text("他睡着了，你的话他醒来看。")),
+                                ).toMessageNode(),
+                            ),
+                        )
+                        // 攒下睡着时的话
+                        settingsStore.update { st ->
+                            st.copy(sleepState = st.sleepState.copy(pendingMessages = st.sleepState.pendingMessages + messageText))
+                        }
+                    }
+                }
+                return
+            }
+            // 被吵醒：标记清醒，把睡着时攒的话补进对话，继续正常回复
+            appScope.launch {
+                val pending = dreamSettings.sleepState.pendingMessages
+                settingsStore.update { it.copy(sleepState = it.sleepState.copy(asleep = false, pendingMessages = emptyList())) }
+                if (pending.isNotEmpty()) {
+                    val s = getOrCreateSession(conversationId)
+                    s.saveMutex.withLock {
+                        val latest = s.state.value
+                        saveConversation(
+                            conversationId,
+                            latest.copy(
+                                messageNodes = latest.messageNodes + UIMessage(
+                                    role = MessageRole.SYSTEM,
+                                    parts = listOf(UIMessagePart.Text("【睡着你发来的话】\n" + pending.joinToString("\n"))),
                                 ).toMessageNode(),
                             ),
                         )
                     }
                 }
-                return
-            }
-            // 被吵醒：标记清醒，继续正常回复
-            appScope.launch {
-                settingsStore.update { it.copy(sleepState = it.sleepState.copy(asleep = false)) }
             }
         }
 

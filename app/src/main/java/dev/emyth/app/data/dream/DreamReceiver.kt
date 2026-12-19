@@ -111,6 +111,12 @@ class DreamReceiver : BroadcastReceiver() {
         if (dream != null) {
             DreamLogStore.addDream(context, dream)
             Log.i(TAG, "做了一个梦（睡了 ${sleepMinutes} 分钟）")
+            if (dream.nightmare) {
+                // 噩梦 / 重梦：惊醒，不再继续睡
+                store.update { it.copy(sleepState = SleepState()) }
+                Log.i(TAG, "噩梦惊醒")
+                return
+            }
         }
 
         // 继续：每小时再做一个梦

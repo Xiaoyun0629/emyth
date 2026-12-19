@@ -36,6 +36,8 @@ data class SleepState(
     val asleep: Boolean = false,
     // 入睡时间戳（用于算睡了多久）
     val sleptAt: Long = 0,
+    // 睡着时攒下的、还没回的话
+    val pendingMessages: List<String> = emptyList(),
 )
 
 /** 一条梦境记录 */
@@ -47,4 +49,8 @@ data class Dream(
     val createdAt: Long,
     // 当时睡了多久（分钟）
     val sleepMinutes: Int,
+    // 醒来只记得的这一缕（梦痕）
+    val trail: String = "",
+    // 是不是噩梦（噩梦会惊醒）
+    val nightmare: Boolean = false,
 )
