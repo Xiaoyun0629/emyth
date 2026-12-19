@@ -43,10 +43,13 @@ import me.rerere.ai.provider.providers.PartGroup
 import me.rerere.ai.provider.providers.groupPartsByToolBoundary
 import me.rerere.ai.registry.ModelRegistry
 import me.rerere.ai.ui.MessageChunk
+import me.rerere.ai.ui.OpenRouterReasoningRecall
 import me.rerere.ai.ui.UIMessage
 import me.rerere.ai.ui.UIMessageAnnotation
 import me.rerere.ai.ui.UIMessageChoice
 import me.rerere.ai.ui.UIMessagePart
+import me.rerere.ai.ui.intoMetadata
+import me.rerere.ai.ui.typedMetadata
 import me.rerere.ai.util.KeyRoulette
 import me.rerere.ai.util.configureReferHeaders
 import me.rerere.ai.util.encodeBase64
@@ -400,7 +403,18 @@ class ChatCompletionsAPI(
         val host = providerSetting.baseUrl.toHttpUrl().host
         return buildJsonObject {
             put("model", params.model.modelId)
-            put("messages", buildMessages(messages, params.model))
+            put(
+                "messages",
+                buildMessages(
+                    messages,
+                    params.model,
+                    reasoningRecallFormat = when (host) {
+                        "openrouter.ai" -> ReasoningRecallFormat.OPENROUTER_DETAILS
+                        "api.mistral.ai" -> ReasoningRecallFormat.MISTRAL_THINKING_BLOCK
+                        else -> ReasoningRecallFormat.REASONING_FIELD
+                    },
+                ),
+            )
 
             // 智谱 GLM 等 thinking 模型在开启深度思考时不允许设置 temperature/top_p,
             // 否则触发 "Invalid request body" (InvalidParameter) 400。
@@ -587,7 +601,11 @@ class ChatCompletionsAPI(
         return !ModelRegistry.OPENAI_O_MODELS.match(model.modelId) && !ModelRegistry.GPT_5.match(model.modelId)
     }
 
-    private fun buildMessages(messages: List<UIMessage>, model: Model) = buildJsonArray {
+    private fun buildMessages(
+        messages: List<UIMessage>,
+        model: Model,
+        reasoningRecallFormat: ReasoningRecallFormat = ReasoningRecallFormat.REASONING_FIELD,
+    ) = buildJsonArray {
         val filteredMessages = messages.filter { it.isValidToUpload() }
         // 纯文本模型 (如 GLM-5.2) 不接受 image_url, 收到会报 "Model only support text input"。
         // OcrTransformer 只覆盖 file: 图片, http/base64 图片会漏网; 这里在序列化层兜底,
@@ -596,14 +614,24 @@ class ChatCompletionsAPI(
 
         filteredMessages.forEach { message ->
             if (message.role == MessageRole.ASSISTANT) {
-                addAssistantMessages(message, includeReasoning = true, supportsImage = supportsImage)
+                addAssistantMessages(
+                    message,
+                    includeReasoning = true,
+                    supportsImage = supportsImage,
+                    reasoningRecallFormat = reasoningRecallFormat,
+                )
             } else {
                 addNonAssistantMessage(message, supportsImage = supportsImage)
             }
         }
     }
 
-    private fun JsonArrayBuilder.addAssistantMessages(message: UIMessage, includeReasoning: Boolean, supportsImage: Boolean = true) {
+    private fun JsonArrayBuilder.addAssistantMessages(
+        message: UIMessage,
+        includeReasoning: Boolean,
+        supportsImage: Boolean = true,
+        reasoningRecallFormat: ReasoningRecallFormat = ReasoningRecallFormat.REASONING_FIELD,
+    ) {
         val groups = groupPartsByToolBoundary(message.parts)
         val contentBuffer = mutableListOf<UIMessagePart>()
         var reasoningPart: UIMessagePart.Reasoning? = null
@@ -629,6 +657,7 @@ class ChatCompletionsAPI(
                         tools = group.tools,
                         reasoningPart = reasoningPart,
                         supportsImage = supportsImage,
+                        reasoningRecallFormat = reasoningRecallFormat,
                     )?.let { assistantMessage ->
                         add(assistantMessage)
                     }
@@ -685,6 +714,7 @@ class ChatCompletionsAPI(
                 tools = emptyList(),
                 reasoningPart = reasoningPart,
                 supportsImage = supportsImage,
+                reasoningRecallFormat = reasoningRecallFormat,
             )?.let { assistantMessage ->
                 add(assistantMessage)
             }
@@ -696,6 +726,7 @@ class ChatCompletionsAPI(
         tools: List<UIMessagePart.Tool>,
         reasoningPart: UIMessagePart.Reasoning?,
         supportsImage: Boolean = true,
+        reasoningRecallFormat: ReasoningRecallFormat = ReasoningRecallFormat.REASONING_FIELD,
     ): JsonObject? {
         val hasUsableContent = contentParts.any { part ->
             when (part) {
@@ -704,7 +735,12 @@ class ChatCompletionsAPI(
                 else -> false
             }
         }
-        val hasReasoning = !reasoningPart?.reasoning.isNullOrBlank()
+        val openRouterDetails = if (reasoningRecallFormat == ReasoningRecallFormat.OPENROUTER_DETAILS) {
+            reasoningPart?.typedMetadata<OpenRouterReasoningRecall>()?.reasoningDetails
+        } else {
+            null
+        }
+        val hasReasoning = !reasoningPart?.reasoning.isNullOrBlank() || !openRouterDetails.isNullOrEmpty()
         if (!hasUsableContent && !hasReasoning && tools.isEmpty()) {
             return null
         }
@@ -712,18 +748,40 @@ class ChatCompletionsAPI(
         return buildJsonObject {
             put("role", "assistant")
 
-            // reasoning_content
-            if (hasReasoning) {
-                put("reasoning_content", reasoningPart.reasoning)
+            // Mistral 不收 reasoning_content，思考要作为 content 里的 thinking 块回传
+            val mistralThinking = if (hasReasoning && reasoningRecallFormat == ReasoningRecallFormat.MISTRAL_THINKING_BLOCK) {
+                reasoningPart?.reasoning.orEmpty()
+            } else {
+                null
+            }
+
+            // 思考回传：OpenRouter 带 reasoning_details，其余带 reasoning_content
+            if (hasReasoning && mistralThinking == null) {
+                if (!openRouterDetails.isNullOrEmpty()) {
+                    put("reasoning_details", openRouterDetails)
+                } else {
+                    put("reasoning_content", reasoningPart?.reasoning.orEmpty())
+                }
             }
 
             // content
-            if (contentParts.isEmpty()) {
+            if (mistralThinking == null && contentParts.isEmpty()) {
                 put("content", "")
-            } else if (contentParts.size == 1 && contentParts[0] is UIMessagePart.Text) {
+            } else if (mistralThinking == null && contentParts.size == 1 && contentParts[0] is UIMessagePart.Text) {
                 put("content", (contentParts[0] as UIMessagePart.Text).text)
             } else {
                 putJsonArray("content") {
+                    if (mistralThinking != null) {
+                        add(buildJsonObject {
+                            put("type", "thinking")
+                            putJsonArray("thinking") {
+                                add(buildJsonObject {
+                                    put("type", "text")
+                                    put("text", mistralThinking)
+                                })
+                            }
+                        })
+                    }
                     contentParts.forEach { part ->
                         when (part) {
                             is UIMessagePart.Text -> {
@@ -833,18 +891,22 @@ class ChatCompletionsAPI(
                     "text"
                 )?.jsonPrimitiveOrNull?.contentOrNull
             }
+        val reasoningMetadata = jsonObject["reasoning_details"]?.jsonArrayOrNull?.let {
+            OpenRouterReasoningRecall(reasoningDetails = it).intoMetadata()
+        }
         val toolCalls = jsonObject["tool_calls"] as? JsonArray ?: JsonArray(emptyList())
         val images = jsonObject["images"] as? JsonArray ?: JsonArray(emptyList())
 
         return UIMessage(
             role = role,
             parts = buildList {
-                if (!reasoning.isNullOrEmpty()) {
+                if (!reasoning.isNullOrEmpty() || reasoningMetadata != null) {
                     add(
                         UIMessagePart.Reasoning(
-                            reasoning = reasoning,
+                            reasoning = reasoning.orEmpty(),
                             createdAt = Clock.System.now(),
-                            finishedAt = null
+                            finishedAt = null,
+                            metadata = reasoningMetadata,
                         )
                     )
                 }
@@ -955,3 +1017,19 @@ class ChatCompletionsAPI(
         return events
     }
 }
+
+
+/**
+ * 历史 assistant 消息里思考内容回传的格式，按服务商协议区分。
+ */
+internal enum class ReasoningRecallFormat {
+    /** 通用 reasoning_content 字段（DeepSeek 等） */
+    REASONING_FIELD,
+
+    /** OpenRouter 的 reasoning_details 明细（缺了退回 reasoning_content） */
+    OPENROUTER_DETAILS,
+
+    /** Mistral 的 content thinking 块 */
+    MISTRAL_THINKING_BLOCK,
+}
+
