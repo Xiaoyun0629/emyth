@@ -98,6 +98,7 @@ class VoiceCallService : Service(), KoinComponent {
 
     // 静音状态 (独立于 _uiState.isMuted, 检测循环里直接读这个字段更快)
     private var isMuted: Boolean = false
+    private var callStartTime: Long = 0L
 
     companion object {
         private val _activeConversationId = MutableStateFlow<String?>(null)
@@ -267,6 +268,8 @@ class VoiceCallService : Service(), KoinComponent {
      */
     fun startCall() {
         if (_uiState.value.status != VoiceCallStatus.Idle) return
+        callStartTime = System.currentTimeMillis()
+        chatService.appendSystemMessage(conversationId, "语音通话开始了")
         lastAssistantText = ""
         lastSpokenText = ""
         hasSentCurrentMessage = false
@@ -748,6 +751,11 @@ class VoiceCallService : Service(), KoinComponent {
      * 额外复位 _activeConversationId 和移除前台通知.
      */
     fun endCall() {
+        if (::conversationId.isInitialized && callStartTime > 0) {
+            val durationSeconds = (System.currentTimeMillis() - callStartTime) / 1000
+            callStartTime = 0L
+            chatService.appendSystemMessage(conversationId, "语音通话结束，时长 ${formatDuration(durationSeconds)}")
+        }
         vadJob?.cancel()
         speakingMonitorJob?.cancel()
         conversationMonitorJob?.cancel()
@@ -768,6 +776,13 @@ class VoiceCallService : Service(), KoinComponent {
         } catch (e: Exception) {
             Log.e(TAG, "stopForeground 失败", e)
         }
+    }
+
+    private fun formatDuration(seconds: Long): String {
+        if (seconds < 60) return "${seconds}秒"
+        val minutes = seconds / 60
+        val secs = seconds % 60
+        return if (secs == 0L) "${minutes}分钟" else "${minutes}分${secs}秒"
     }
 
     /**

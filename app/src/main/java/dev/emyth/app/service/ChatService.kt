@@ -597,6 +597,14 @@ class ChatService(
         }
     }
 
+    /** 往对话追加一条 system 消息（用于通话开始/结束等系统事件提醒，AI 下一轮能感知） */
+    fun appendSystemMessage(conversationId: Uuid, text: String) {
+        addProactiveMessage(
+            conversationId,
+            UIMessage(role = MessageRole.SYSTEM, parts = listOf(UIMessagePart.Text(text))),
+        )
+    }
+
     /**
      * 在 saveMutex 保护下，把 AI 主动生成的消息追加到对话并落库。
      * 与 sendMessage/regenerate 等共享同一把锁，避免 read-modify-write 竞态导致消息被覆盖。
