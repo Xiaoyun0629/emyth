@@ -29,7 +29,8 @@ object DreamScheduler {
         cal.set(Calendar.MILLISECOND, 0)
         var target = cal.timeInMillis
         if (target <= System.currentTimeMillis()) {
-            target += 24 * 60 * 60 * 1000L
+            // 入睡时间已过（但用户还醒着）：延迟 5 分钟立即检查一次，而不是推到明天
+            target = System.currentTimeMillis() + 5 * 60_000L
         }
         schedule(context, ACTION_CHECK_SLEEP, target, 1001)
     }

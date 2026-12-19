@@ -31,10 +31,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.emyth.app.data.dream.DreamSetting
+import dev.emyth.app.data.dream.DreamScheduler
 import dev.emyth.app.ui.components.nav.BackButton
 import dev.emyth.app.ui.components.ui.CardGroup
 import dev.emyth.app.ui.pages.setting.SettingVM
@@ -48,8 +51,11 @@ import org.koin.androidx.compose.koinViewModel
 fun DreamSettingPage(vm: SettingVM = koinViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val dreamSetting = settings.dreamSetting
+    val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var newKeyword by remember { mutableStateOf("") }
+    var hourText by remember(dreamSetting.sleepHour) { mutableStateOf(dreamSetting.sleepHour.toString()) }
+    var minuteText by remember(dreamSetting.sleepMinute) { mutableStateOf(dreamSetting.sleepMinute.toString()) }
 
     fun update(fn: (DreamSetting) -> DreamSetting) {
         vm.updateSettings(settings.copy(dreamSetting = fn(dreamSetting)))
@@ -78,7 +84,12 @@ fun DreamSettingPage(vm: SettingVM = koinViewModel()) {
                         trailingContent = {
                             Switch(
                                 checked = dreamSetting.enabled,
-                                onCheckedChange = { checked -> update { it.copy(enabled = checked) } },
+                                onCheckedChange = { checked ->
+                                    update { it.copy(enabled = checked) }
+                                    if (checked) {
+                                        DreamScheduler.scheduleSleepCheck(context, dreamSetting.sleepHour, dreamSetting.sleepMinute)
+                                    }
+                                },
                             )
                         },
                     )
@@ -92,17 +103,25 @@ fun DreamSettingPage(vm: SettingVM = koinViewModel()) {
                         supportingContent = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 OutlinedTextField(
-                                    value = dreamSetting.sleepHour.toString(),
-                                    onValueChange = { v -> v.toIntOrNull()?.let { update { s -> s.copy(sleepHour = it.coerceIn(0, 23)) } } },
+                                    value = hourText,
+                                    onValueChange = { v -> hourText = v.filter { it.isDigit() }.take(2) },
                                     singleLine = true,
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).onFocusChanged { fs ->
+                                        if (!fs.isFocused) {
+                                            hourText.toIntOrNull()?.let { update { s -> s.copy(sleepHour = it.coerceIn(0, 23)) } }
+                                        }
+                                    },
                                 )
                                 Text(" 时 ", modifier = Modifier.padding(horizontal = 4.dp))
                                 OutlinedTextField(
-                                    value = dreamSetting.sleepMinute.toString(),
-                                    onValueChange = { v -> v.toIntOrNull()?.let { update { s -> s.copy(sleepMinute = it.coerceIn(0, 59)) } } },
+                                    value = minuteText,
+                                    onValueChange = { v -> minuteText = v.filter { it.isDigit() }.take(2) },
                                     singleLine = true,
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).onFocusChanged { fs ->
+                                        if (!fs.isFocused) {
+                                            minuteText.toIntOrNull()?.let { update { s -> s.copy(sleepMinute = it.coerceIn(0, 59)) } }
+                                        }
+                                    },
                                 )
                                 Text(" 分", modifier = Modifier.padding(horizontal = 4.dp))
                             }
