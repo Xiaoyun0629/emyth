@@ -179,27 +179,6 @@ fun SettingSearchPage(vm: SettingVM = koinViewModel()) {
                 )
             }
 
-            item("deepseek_tools_api") {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text("DeepSeek 工具 API", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "用于联网搜索、网页抓取、OCR 等独立接口。留空则自动使用 baseUrl 为 api.deepseek.com 的供应商 key。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        OutlinedTextField(
-                            value = settings.deepseekToolsApiKey,
-                            onValueChange = { value ->
-                                vm.updateSettings(settings.copy(deepseekToolsApiKey = value))
-                            },
-                            placeholder = { Text("sk-...") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                        )
-                    }
-                }
-            }
         }
     }
 

@@ -67,6 +67,7 @@ interface SearchService<T : SearchServiceOptions> {
                 is SearchServiceOptions.RikkaHubOptions -> RikkaHubSearchService
                 is SearchServiceOptions.GrokOptions -> GrokSearchService
                 is SearchServiceOptions.TinyfishOptions -> TinyfishSearchService
+                is SearchServiceOptions.DeepSeekOptions -> DeepSeekSearchService
                 is SearchServiceOptions.CustomJsOptions -> CustomJsSearchService
             } as SearchService<T>
         }
@@ -160,6 +161,7 @@ sealed class SearchServiceOptions {
             BochaOptions::class to "博查",
             GrokOptions::class to "Grok",
             TinyfishOptions::class to "Tinyfish",
+            DeepSeekOptions::class to "DeepSeek",
             CustomJsOptions::class to "Custom JS",
         )
     }
@@ -286,6 +288,13 @@ sealed class SearchServiceOptions {
     @Serializable
     @SerialName("tinyfish")
     data class TinyfishOptions(
+        override val id: Uuid = Uuid.random(),
+        val apiKey: String = "",
+    ) : SearchServiceOptions()
+
+    @Serializable
+    @SerialName("deepseek")
+    data class DeepSeekOptions(
         override val id: Uuid = Uuid.random(),
         val apiKey: String = "",
     ) : SearchServiceOptions()

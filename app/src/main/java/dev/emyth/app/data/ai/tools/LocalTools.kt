@@ -213,12 +213,6 @@ sealed class LocalToolOption {
     @SerialName("message_quote")
     data object MessageQuote : LocalToolOption()
 
-    /**
-     * DeepSeek 联网搜索。开启后注册 deepseek_search 工具，调用 DeepSeek 自研搜索引擎。
-     */
-    @Serializable
-    @SerialName("deepseek_search")
-    data object DeepSeekSearch : LocalToolOption()
 }
  
 class LocalTools(
@@ -720,125 +714,6 @@ class LocalTools(
         )
     }
  
-    private fun getDeepSeekToolsApiKey(settings: Settings): String? {
-        if (settings.deepseekToolsApiKey.isNotBlank()) return settings.deepseekToolsApiKey
-        return settings.providers.firstNotNullOfOrNull { p ->
-            when (p) {
-                is ProviderSetting.OpenAI ->
-                    if (p.baseUrl.contains("api.deepseek.com")) p.apiKey.takeIf { k -> k.isNotBlank() } else null
-                else -> null
-            }
-        }
-    }
-
-    val deepSeekSearchTool by lazy {
-        Tool(
-            name = "deepseek_search",
-            description = "Search the web using DeepSeek's own search engine. Returns up-to-date results (title, url, snippet). Use for current news, real-time facts, or verifying information. Requires a DeepSeek provider whose baseUrl is api.deepseek.com.",
-            parameters = {
-                InputSchema.Obj(
-                    properties = buildJsonObject {
-                        put("query", buildJsonObject { put("type", "string"); put("description", "Search query, keywords or a question") })
-                        put("count", buildJsonObject { put("type", "integer"); put("description", "Number of results, 1-50, default 10") })
-                    },
-                    required = listOf("query")
-                )
-            },
-            execute = {
-                val query = it.jsonObject["query"]?.jsonPrimitive?.contentOrNull ?: error("query is required")
-                val count = (it.jsonObject["count"]?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 10).coerceIn(1, 50)
-                val settings = getKoin().get<SettingsStore>().settingsFlow.first()
-                val apiKey = getDeepSeekToolsApiKey(settings)
-                if (apiKey.isNullOrBlank()) {
-                    return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"未找到 DeepSeek 工具 API Key。请在设置里填写 DeepSeek 工具 API，或配置一个 baseUrl 为 api.deepseek.com 的供应商。"}"""))
-                }
-                try {
-                    val connection = java.net.URL("https://api.deepseek.com/v1/tools/search").openConnection() as java.net.HttpURLConnection
-                    connection.requestMethod = "POST"
-                    connection.connectTimeout = 20000
-                    connection.readTimeout = 30000
-                    connection.setRequestProperty("Content-Type", "application/json")
-                    connection.setRequestProperty("Authorization", "Bearer $apiKey")
-                    connection.doOutput = true
-                    connection.outputStream.use { os ->
-                        os.write(buildJsonObject {
-                            put("query", query)
-                            put("count", count)
-                        }.toString().toByteArray(Charsets.UTF_8))
-                    }
-                    val code = connection.responseCode
-                    val body = if (code in 200..299) {
-                        connection.inputStream.bufferedReader().use { it.readText() }
-                    } else {
-                        connection.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
-                    }
-                    if (code in 200..299) {
-                        listOf(UIMessagePart.Text(body))
-                    } else {
-                        listOf(UIMessagePart.Text(buildJsonObject {
-                            put("success", false)
-                            put("status_code", code)
-                            put("error", body.take(500))
-                        }.toString()))
-                    }
-                } catch (e: Exception) {
-                    listOf(UIMessagePart.Text(buildJsonObject {
-                        put("success", false)
-                        put("error", e.message ?: "unknown error")
-                    }.toString()))
-                }
-            }
-        )
-    }
-
-    val deepSeekFetchTool by lazy {
-        Tool(
-            name = "deepseek_fetch",
-            description = "Fetch a web page's content and return clean Markdown text via DeepSeek's fetch API. Useful for reading an article or page from a specific URL.",
-            parameters = {
-                InputSchema.Obj(
-                    properties = buildJsonObject {
-                        put("url", buildJsonObject { put("type", "string"); put("description", "URL to fetch") })
-                    },
-                    required = listOf("url")
-                )
-            },
-            execute = {
-                val url = it.jsonObject["url"]?.jsonPrimitive?.contentOrNull ?: error("url is required")
-                val settings = getKoin().get<SettingsStore>().settingsFlow.first()
-                val apiKey = getDeepSeekToolsApiKey(settings)
-                if (apiKey.isNullOrBlank()) {
-                    return@Tool listOf(UIMessagePart.Text("""{"success":false,"error":"未找到 DeepSeek 工具 API Key。请在设置里填写 DeepSeek 工具 API，或配置一个 baseUrl 为 api.deepseek.com 的供应商。"}"""))
-                }
-                try {
-                    val connection = java.net.URL("https://api.deepseek.com/v1/tools/fetch").openConnection() as java.net.HttpURLConnection
-                    connection.requestMethod = "POST"
-                    connection.connectTimeout = 20000
-                    connection.readTimeout = 30000
-                    connection.setRequestProperty("Content-Type", "application/json")
-                    connection.setRequestProperty("Authorization", "Bearer $apiKey")
-                    connection.doOutput = true
-                    connection.outputStream.use { os ->
-                        os.write(buildJsonObject { put("url", url) }.toString().toByteArray(Charsets.UTF_8))
-                    }
-                    val code = connection.responseCode
-                    val body = if (code in 200..299) {
-                        connection.inputStream.bufferedReader().use { it.readText() }
-                    } else {
-                        connection.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
-                    }
-                    if (code in 200..299) {
-                        listOf(UIMessagePart.Text(body))
-                    } else {
-                        listOf(UIMessagePart.Text(buildJsonObject { put("success", false); put("status_code", code); put("error", body.take(500)) }.toString()))
-                    }
-                } catch (e: Exception) {
-                    listOf(UIMessagePart.Text(buildJsonObject { put("success", false); put("error", e.message ?: "unknown error") }.toString()))
-                }
-            }
-        )
-    }
-
     val listZipContentsTool by lazy {
         Tool(
             name = "list_zip_contents",
@@ -2004,10 +1879,6 @@ class LocalTools(
         }
         if (options.contains(LocalToolOption.WebFetch)) {
             tools.add(webFetchTool)
-        }
-        if (options.contains(LocalToolOption.DeepSeekSearch)) {
-            tools.add(deepSeekSearchTool)
-            tools.add(deepSeekFetchTool)
         }
         if (options.contains(LocalToolOption.ListZipContents)) {
             tools.add(listZipContentsTool)

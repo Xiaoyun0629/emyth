@@ -344,23 +344,6 @@ private fun AssistantLocalToolContent(
                 }
             )
             item(
-                headlineContent = { Text("DeepSeek 搜索") },
-                supportingContent = { Text("让 AI 用 DeepSeek 自研搜索引擎联网搜索（需在设置里配置 baseUrl 为 api.deepseek.com 的供应商）") },
-                trailingContent = {
-                    Switch(
-                        checked = assistant.localTools.contains(LocalToolOption.DeepSeekSearch),
-                        onCheckedChange = {
-                            val newLocalTools = if (it) {
-                                assistant.localTools + LocalToolOption.DeepSeekSearch
-                            } else {
-                                assistant.localTools - LocalToolOption.DeepSeekSearch
-                            }
-                            onUpdate(assistant.copy(localTools = newLocalTools))
-                        }
-                    )
-                }
-            )
-            item(
                 headlineContent = { Text("生图") },
                 supportingContent = {
                     Column {

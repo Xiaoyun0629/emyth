@@ -676,8 +676,6 @@ data class Settings(
     val forceConfirmToolCalls: Boolean = true,
     val workflowHeadlessBlockSensitive: Boolean = true,
     val autoApproveAllTools: Boolean = false,
-    // DeepSeek 工具 API Key（用于搜索/网页抓取/OCR 等独立接口，空则自动用 DeepSeek 供应商的 key）
-    val deepseekToolsApiKey: String = "",
     // 梦乡机制
     val dreamSetting: DreamSetting = DreamSetting(),
     val sleepState: SleepState = SleepState(),
