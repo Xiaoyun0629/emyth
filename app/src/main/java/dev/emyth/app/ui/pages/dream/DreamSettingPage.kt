@@ -27,6 +27,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,6 +60,12 @@ fun DreamSettingPage(vm: SettingVM = koinViewModel()) {
 
     fun update(fn: (DreamSetting) -> DreamSetting) {
         vm.updateSettings(settings.copy(dreamSetting = fn(dreamSetting)))
+    }
+
+    LaunchedEffect(dreamSetting.enabled, dreamSetting.sleepHour, dreamSetting.sleepMinute) {
+        if (dreamSetting.enabled) {
+            DreamScheduler.scheduleSleepCheck(context, dreamSetting.sleepHour, dreamSetting.sleepMinute)
+        }
     }
 
     Scaffold(
@@ -104,24 +111,24 @@ fun DreamSettingPage(vm: SettingVM = koinViewModel()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 OutlinedTextField(
                                     value = hourText,
-                                    onValueChange = { v -> hourText = v.filter { it.isDigit() }.take(2) },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f).onFocusChanged { fs ->
-                                        if (!fs.isFocused) {
-                                            hourText.toIntOrNull()?.let { update { s -> s.copy(sleepHour = it.coerceIn(0, 23)) } }
-                                        }
+                                    onValueChange = { v ->
+                                        val filtered = v.filter { it.isDigit() }.take(2)
+                                        hourText = filtered
+                                        filtered.toIntOrNull()?.let { update { s -> s.copy(sleepHour = it.coerceIn(0, 23)) } }
                                     },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f),
                                 )
                                 Text(" 时 ", modifier = Modifier.padding(horizontal = 4.dp))
                                 OutlinedTextField(
                                     value = minuteText,
-                                    onValueChange = { v -> minuteText = v.filter { it.isDigit() }.take(2) },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f).onFocusChanged { fs ->
-                                        if (!fs.isFocused) {
-                                            minuteText.toIntOrNull()?.let { update { s -> s.copy(sleepMinute = it.coerceIn(0, 59)) } }
-                                        }
+                                    onValueChange = { v ->
+                                        val filtered = v.filter { it.isDigit() }.take(2)
+                                        minuteText = filtered
+                                        filtered.toIntOrNull()?.let { update { s -> s.copy(sleepMinute = it.coerceIn(0, 59)) } }
                                     },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f),
                                 )
                                 Text(" 分", modifier = Modifier.padding(horizontal = 4.dp))
                             }
