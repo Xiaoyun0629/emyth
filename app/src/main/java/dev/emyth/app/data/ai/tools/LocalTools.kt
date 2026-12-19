@@ -213,6 +213,11 @@ sealed class LocalToolOption {
     @SerialName("message_quote")
     data object MessageQuote : LocalToolOption()
 
+    /** 已废弃：DeepSeek 搜索已合并进搜索服务，这里仅保留序列化名以兼容旧数据，不再注册任何工具 */
+    @Serializable
+    @SerialName("deepseek_search")
+    data object DeepSeekSearch : LocalToolOption()
+
 }
  
 class LocalTools(
