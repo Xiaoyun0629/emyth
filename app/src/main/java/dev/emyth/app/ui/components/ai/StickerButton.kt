@@ -6,18 +6,23 @@
 
 package dev.emyth.app.ui.components.ai
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,85 +36,96 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import kotlinx.coroutines.launch
+import me.rerere.hugeicons.HugeIcons
+import me.rerere.hugeicons.stroke.Image02
 import dev.emyth.app.data.datastore.SettingsStore
 import dev.emyth.app.data.datastore.Sticker
 import org.koin.compose.koinInject
 
 /**
- * 输入框旁的表情包按钮：点开弹出表情包列表，点一个就发；底部可添加。
+ * 输入框旁的表情包按钮：点开弹出圆形表情包网格，点一个就发；底部可添加。
  */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun StickerButton(
     stickers: List<Sticker>,
     onSend: (String) -> Unit,
 ) {
-    var showMenu by remember { mutableStateOf(false) }
+    var showSheet by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
     val settingsStore: SettingsStore = koinInject()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
     Surface(
-        onClick = { showMenu = true },
+        onClick = { showSheet = true },
         modifier = Modifier.size(30.dp),
         shape = CircleShape,
         color = Color.Transparent,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text("😊", fontSize = 15.sp)
+            Icon(
+                imageVector = HugeIcons.Image02,
+                contentDescription = "表情包",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 
-    DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-        stickers.forEach { sticker ->
-            DropdownMenuItem(
-                text = {
+    if (showSheet) {
+        ModalBottomSheet(onDismissRequest = { showSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+            ) {
+                Text("表情包", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(16.dp))
+                if (stickers.isEmpty()) {
                     Text(
-                        sticker.meaning.ifBlank { sticker.name.ifBlank { "表情包" } },
-                        maxLines = 1,
+                        "还没有表情包，点下面添加",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
                     )
-                },
-                leadingIcon = {
-                    AsyncImage(
-                        model = ImageRequest.Builder(context)
-                            .data(sticker.url)
-                            .allowHardware(false)
-                            .build(),
-                        contentDescription = null,
-                        modifier = Modifier.size(34.dp).clip(RoundedCornerShape(6.dp)),
-                    )
-                },
-                onClick = {
-                    showMenu = false
-                    onSend(sticker.url)
+                } else {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        stickers.forEach { sticker ->
+                            AsyncImage(
+                                model = ImageRequest.Builder(context)
+                                    .data(sticker.url)
+                                    .allowHardware(false)
+                                    .build(),
+                                contentDescription = sticker.meaning,
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        showSheet = false
+                                        onSend(sticker.url)
+                                    },
+                            )
+                        }
+                    }
                 }
-            )
-        }
-        if (stickers.isEmpty()) {
-            DropdownMenuItem(
-                text = { Text("还没有表情包，点下面添加") },
-                onClick = {
-                    showMenu = false
-                    showAddDialog = true
+                Spacer(Modifier.height(16.dp))
+                TextButton(onClick = { showAddDialog = true }) {
+                    Text("＋ 添加表情包")
                 }
-            )
-        }
-        HorizontalDivider()
-        DropdownMenuItem(
-            text = { Text("＋ 添加表情包") },
-            onClick = {
-                showMenu = false
-                showAddDialog = true
             }
-        )
+        }
     }
 
     if (showAddDialog) {

@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -244,23 +245,32 @@ fun SettingProactiveMessagePage(vm: SettingVM = koinInject()) {
                 }
             }
             item {
+                var promptText by remember(settings.proactiveMessageSetting.proactivePrompt) { mutableStateOf(settings.proactiveMessageSetting.proactivePrompt) }
                 FormItem(
                     label = { Text("主动消息提示词（小纸条）") },
                     description = { Text("自定义主动发消息时的指令，留空则用系统默认。不想让 AI 发消息时，让它回复 [PASS]。") },
-                ) {
-                    OutlinedTextField(
-                        value = settings.proactiveMessageSetting.proactivePrompt,
-                        onValueChange = { value ->
-                            vm.updateSettings(
-                                settings.copy(
-                                    proactiveMessageSetting = settings.proactiveMessageSetting.copy(
-                                        proactivePrompt = value
+                    tail = {
+                        TextButton(
+                            onClick = {
+                                vm.updateSettings(
+                                    settings.copy(
+                                        proactiveMessageSetting = settings.proactiveMessageSetting.copy(
+                                            proactivePrompt = promptText
+                                        )
                                     )
                                 )
-                            )
-                        },
+                            }
+                        ) {
+                            Text("保存")
+                        }
+                    }
+                ) {
+                    OutlinedTextField(
+                        value = promptText,
+                        onValueChange = { promptText = it },
                         placeholder = { Text("比如：想我、关心我、或突然想到什么，就发条消息告诉我。") },
-                        minLines = 3,
+                        minLines = 1,
+                        maxLines = 4,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
