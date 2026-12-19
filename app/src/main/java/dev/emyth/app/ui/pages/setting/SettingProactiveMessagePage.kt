@@ -191,6 +191,7 @@ fun SettingProactiveMessagePage(vm: SettingVM = koinInject()) {
                                 }
                             )
                         }
+                        )
                     // 主动消息提示词（像留给机的小纸条）
                     item(
                             headlineContent = { Text("主动消息提示词（小纸条）") },
