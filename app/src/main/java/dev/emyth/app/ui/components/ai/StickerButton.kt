@@ -31,10 +31,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import kotlinx.coroutines.launch
 import dev.emyth.app.data.datastore.SettingsStore
 import dev.emyth.app.data.datastore.Sticker
@@ -52,6 +55,7 @@ fun StickerButton(
     var showAddDialog by remember { mutableStateOf(false) }
     val settingsStore: SettingsStore = koinInject()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     Surface(
         onClick = { showMenu = true },
@@ -75,7 +79,10 @@ fun StickerButton(
                 },
                 leadingIcon = {
                     AsyncImage(
-                        model = sticker.url,
+                        model = ImageRequest.Builder(context)
+                            .data(sticker.url)
+                            .allowHardware(false)
+                            .build(),
                         contentDescription = null,
                         modifier = Modifier.size(34.dp).clip(RoundedCornerShape(6.dp)),
                     )
