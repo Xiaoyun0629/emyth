@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.launch
 import dev.emyth.app.data.datastore.SettingsStore
 import dev.emyth.app.data.datastore.Sticker
 import org.koin.compose.koinInject
@@ -49,6 +51,7 @@ fun StickerButton(
     var showMenu by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
     val settingsStore: SettingsStore = koinInject()
+    val scope = rememberCoroutineScope()
 
     Surface(
         onClick = { showMenu = true },
@@ -106,7 +109,9 @@ fun StickerButton(
         StickerAddDialog(
             onDismiss = { showAddDialog = false },
             onConfirm = { url, meaning, name ->
-                settingsStore.update { it.copy(stickers = it.stickers + Sticker(url = url, meaning = meaning, name = name)) }
+                scope.launch {
+                    settingsStore.update { it.copy(stickers = it.stickers + Sticker(url = url, meaning = meaning, name = name)) }
+                }
                 showAddDialog = false
             }
         )
