@@ -111,28 +111,30 @@ fun DreamSettingPage(vm: SettingVM = koinViewModel()) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 OutlinedTextField(
                                     value = hourText,
-                                    onValueChange = { v ->
-                                        val filtered = v.filter { it.isDigit() }.take(2)
-                                        hourText = filtered
-                                        filtered.toIntOrNull()?.let { update { s -> s.copy(sleepHour = it.coerceIn(0, 23)) } }
-                                    },
+                                    onValueChange = { hourText = it.filter { it.isDigit() }.take(2) },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f),
                                 )
                                 Text(" 时 ", modifier = Modifier.padding(horizontal = 4.dp))
                                 OutlinedTextField(
                                     value = minuteText,
-                                    onValueChange = { v ->
-                                        val filtered = v.filter { it.isDigit() }.take(2)
-                                        minuteText = filtered
-                                        filtered.toIntOrNull()?.let { update { s -> s.copy(sleepMinute = it.coerceIn(0, 59)) } }
-                                    },
+                                    onValueChange = { minuteText = it.filter { it.isDigit() }.take(2) },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f),
                                 )
                                 Text(" 分", modifier = Modifier.padding(horizontal = 4.dp))
                             }
                         },
+                        trailingContent = {
+                            TextButton(
+                                onClick = {
+                                    hourText.toIntOrNull()?.let { update { s -> s.copy(sleepHour = it.coerceIn(0, 23)) } }
+                                    minuteText.toIntOrNull()?.let { update { s -> s.copy(sleepMinute = it.coerceIn(0, 59)) } }
+                                }
+                            ) {
+                                Text("保存")
+                            }
+                        }
                     )
                     item(
                         headlineContent = { Text("多久没消息（分钟）") },
