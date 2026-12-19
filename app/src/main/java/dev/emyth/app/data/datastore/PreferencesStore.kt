@@ -676,6 +676,9 @@ data class Settings(
     val forceConfirmToolCalls: Boolean = true,
     val workflowHeadlessBlockSensitive: Boolean = true,
     val autoApproveAllTools: Boolean = false,
+    // 表情包
+    val stickerEnabled: Boolean = false,
+    val stickers: List<Sticker> = emptyList(),
     // 梦乡机制
     val dreamSetting: DreamSetting = DreamSetting(),
     val sleepState: SleepState = SleepState(),
