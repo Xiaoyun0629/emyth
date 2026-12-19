@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.emyth.app.R
 import dev.emyth.app.ui.components.nav.BackButton
 import dev.emyth.app.ui.components.ui.CardGroup
+import dev.emyth.app.ui.components.ui.FormItem
 import dev.emyth.app.ui.components.ui.Select
 import dev.emyth.app.ui.components.ui.RiskConfirmDialog
 import dev.emyth.app.ui.context.LocalNavController
@@ -192,28 +193,6 @@ fun SettingProactiveMessagePage(vm: SettingVM = koinInject()) {
                             )
                         }
                         )
-                    // 主动消息提示词（像留给机的小纸条）
-                    item(
-                            headlineContent = { Text("主动消息提示词（小纸条）") },
-                            supportingContent = {
-                                Text("自定义主动发消息时的指令，留空则用系统默认。不想让 AI 发消息时，让它回复 [PASS]。")
-                                OutlinedTextField(
-                                    value = settings.proactiveMessageSetting.proactivePrompt,
-                                    onValueChange = { value ->
-                                        vm.updateSettings(
-                                            settings.copy(
-                                                proactiveMessageSetting = settings.proactiveMessageSetting.copy(
-                                                    proactivePrompt = value
-                                                )
-                                            )
-                                        )
-                                    },
-                                    placeholder = { Text("比如：想我、关心我、或突然想到什么，就发条消息告诉我。") },
-                                    minLines = 3,
-                                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                                )
-                            }
-                        )
                     // 悬浮球开关（仅在主动消息启用时显示）
                     if (settings.proactiveMessageSetting.enabled) {
                         val overlayPermissionLauncher = rememberLauncherForActivityResult(
@@ -262,6 +241,28 @@ fun SettingProactiveMessagePage(vm: SettingVM = koinInject()) {
                             }
                         )
                     }
+                }
+            }
+            item {
+                FormItem(
+                    label = { Text("主动消息提示词（小纸条）") },
+                    description = { Text("自定义主动发消息时的指令，留空则用系统默认。不想让 AI 发消息时，让它回复 [PASS]。") },
+                ) {
+                    OutlinedTextField(
+                        value = settings.proactiveMessageSetting.proactivePrompt,
+                        onValueChange = { value ->
+                            vm.updateSettings(
+                                settings.copy(
+                                    proactiveMessageSetting = settings.proactiveMessageSetting.copy(
+                                        proactivePrompt = value
+                                    )
+                                )
+                            )
+                        },
+                        placeholder = { Text("比如：想我、关心我、或突然想到什么，就发条消息告诉我。") },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
             item {
