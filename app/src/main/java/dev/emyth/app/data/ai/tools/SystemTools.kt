@@ -399,6 +399,7 @@ class SystemTools(private val context: Context, private val settings: Settings) 
     private val appLockTool by lazy { createAppLockTool(context) }
     private val lockChatTool by lazy { createLockChatTool() }
     private val unlockChatTool by lazy { createUnlockChatTool() }
+    private val sleepNowTool by lazy { createSleepNowTool(context) }
     private val taskTool by lazy { createTaskTool(context) }
     private val taskStatusTool by lazy { createTaskStatusTool() }
     private val taskReviewTool by lazy { createTaskReviewTool() }
@@ -595,6 +596,9 @@ class SystemTools(private val context: Context, private val settings: Settings) 
         }
         if (SystemToolOption.Fingerprint in enabledTools) tools.add(fingerprintTool)
         if (SystemToolOption.ScreenCapture in enabledTools) { tools.add(readScreenTool); tools.add(readScreenBoxesTool) }
+        if (settings.dreamSetting.enabled) {
+            tools.add(sleepNowTool)
+        }
         return tools
     }
 }
