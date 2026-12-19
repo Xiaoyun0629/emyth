@@ -179,8 +179,7 @@ fun SettingProactiveMessagePage(vm: SettingVM = koinInject()) {
                         )
                     }
                     // 主动消息提示词（像留给机的小纸条）
-                    if (settings.proactiveMessageSetting.enabled) {
-                        item(
+                    item(
                             headlineContent = { Text("主动消息提示词（小纸条）") },
                             supportingContent = {
                                 Text("自定义主动发消息时的指令，留空则用系统默认。不想让 AI 发消息时，让它回复 [PASS]。")
@@ -201,7 +200,6 @@ fun SettingProactiveMessagePage(vm: SettingVM = koinInject()) {
                                 )
                             }
                         )
-                    }
                     // 悬浮球开关（仅在主动消息启用时显示）
                     if (settings.proactiveMessageSetting.enabled) {
                         val overlayPermissionLauncher = rememberLauncherForActivityResult(

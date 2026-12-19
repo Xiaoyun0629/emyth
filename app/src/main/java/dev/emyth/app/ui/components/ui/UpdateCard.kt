@@ -85,7 +85,7 @@ fun UpdateCard(vm: ChatVM) {
     state.onSuccess { info ->
         var showDetail by remember { mutableStateOf(false) }
         var dismissed by remember { mutableStateOf(false) }
-        val current = remember { Version(BuildConfig.VERSION_NAME) }
+        val current = remember { Version(BuildConfig.VERSION_NAME.substringAfterLast(' ')) }
         val latest = remember(info) { Version(info.version) }
         if (latest > current && !dismissed) {
             Card(
