@@ -228,6 +228,18 @@ fun SettingDisplayMessagePage(vm: SettingVM = koinViewModel()) {
                         },
                     )
                     item(
+                        headlineContent = { Text("表情包") },
+                        supportingContent = { Text("开启后输入框旁显示表情包按钮，你和 AI 都能发送表情包") },
+                        trailingContent = {
+                            Switch(
+                                checked = settings.stickerEnabled,
+                                onCheckedChange = {
+                                    vm.updateSettings(settings.copy(stickerEnabled = it))
+                                }
+                            )
+                        },
+                    )
+                    item(
                         headlineContent = { Text(stringResource(R.string.setting_display_page_auto_collapse_thinking_title)) },
                         supportingContent = { Text(stringResource(R.string.setting_display_page_auto_collapse_thinking_desc)) },
                         trailingContent = {

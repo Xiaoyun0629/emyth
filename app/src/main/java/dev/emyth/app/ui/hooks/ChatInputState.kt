@@ -123,6 +123,11 @@ class ChatInputState {
         messageContent = newMessage
     }
 
+    /** 表情包：直接按 URL 塞一张图片进输入框 */
+    fun addImageUrl(url: String) {
+        messageContent = messageContent + UIMessagePart.Image(url)
+    }
+
     fun addVideos(uris: List<Uri>) {
         val newMessage = messageContent.toMutableList()
         uris.forEach { uri ->

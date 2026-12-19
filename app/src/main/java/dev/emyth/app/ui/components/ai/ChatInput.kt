@@ -606,6 +606,17 @@ fun ChatInput(
                                     )
                                 }
 
+                                // 表情包
+                                if (settings.stickerEnabled) {
+                                    StickerButton(
+                                        stickers = settings.stickers,
+                                        onSend = { url ->
+                                            state.addImageUrl(url)
+                                            sendMessage()
+                                        },
+                                    )
+                                }
+
                             }
 
                             ActionIconButton(
