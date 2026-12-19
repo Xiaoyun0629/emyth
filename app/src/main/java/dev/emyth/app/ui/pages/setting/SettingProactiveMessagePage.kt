@@ -159,6 +159,7 @@ fun SettingProactiveMessagePage(vm: SettingVM = koinInject()) {
                             headlineContent = { Text("主动消息专用 Provider") },
                             supportingContent = {
                                 Text("设置后主动消息用这个 Provider 直连（可绕过记忆网关），留空则跟随模型默认。")
+                                if (settings.proactiveMessageSetting.proactiveProviderEnabled) {
                                 Select<ProviderSetting?>(
                                     options = listOf<ProviderSetting?>(null) + providers,
                                     selectedOption = providers.firstOrNull { it.id.toString() == currentProviderId },
@@ -174,8 +175,22 @@ fun SettingProactiveMessagePage(vm: SettingVM = koinInject()) {
                                     optionToString = { it?.name ?: "跟随模型默认" },
                                     modifier = Modifier.padding(top = 8.dp),
                                 )
-                            }
-                        )
+                                }
+                            },
+                        trailingContent = {
+                            Switch(
+                                checked = settings.proactiveMessageSetting.proactiveProviderEnabled,
+                                onCheckedChange = { enabled ->
+                                    vm.updateSettings(
+                                        settings.copy(
+                                            proactiveMessageSetting = settings.proactiveMessageSetting.copy(
+                                                proactiveProviderEnabled = enabled
+                                            )
+                                        )
+                                    )
+                                }
+                            )
+                        }
                     // 主动消息提示词（像留给机的小纸条）
                     item(
                             headlineContent = { Text("主动消息提示词（小纸条）") },
