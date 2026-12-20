@@ -337,6 +337,18 @@ private fun ColumnScope.ProviderConfigureOpenAI(
             }
         )
     }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("回传历史思考", modifier = Modifier.weight(1f))
+        Checkbox(
+            checked = provider.includeHistoryReasoning,
+            onCheckedChange = {
+                onEdit(provider.copy(includeHistoryReasoning = it))
+            }
+        )
+    }
 }
 
 @Composable

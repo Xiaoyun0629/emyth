@@ -408,6 +408,7 @@ class ChatCompletionsAPI(
                 buildMessages(
                     messages,
                     params.model,
+                    includeHistoryReasoning = providerSetting.includeHistoryReasoning,
                     reasoningRecallFormat = when (host) {
                         "openrouter.ai" -> ReasoningRecallFormat.OPENROUTER_DETAILS
                         "api.mistral.ai" -> ReasoningRecallFormat.MISTRAL_THINKING_BLOCK
@@ -604,6 +605,7 @@ class ChatCompletionsAPI(
     private fun buildMessages(
         messages: List<UIMessage>,
         model: Model,
+        includeHistoryReasoning: Boolean = true,
         reasoningRecallFormat: ReasoningRecallFormat = ReasoningRecallFormat.REASONING_FIELD,
     ) = buildJsonArray {
         val filteredMessages = messages.filter { it.isValidToUpload() }
@@ -616,7 +618,7 @@ class ChatCompletionsAPI(
             if (message.role == MessageRole.ASSISTANT) {
                 addAssistantMessages(
                     message,
-                    includeReasoning = true,
+                    includeReasoning = includeHistoryReasoning,
                     supportsImage = supportsImage,
                     reasoningRecallFormat = reasoningRecallFormat,
                 )
