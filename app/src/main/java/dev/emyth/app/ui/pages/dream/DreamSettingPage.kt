@@ -57,6 +57,7 @@ fun DreamSettingPage(vm: SettingVM = koinViewModel()) {
     var newKeyword by remember { mutableStateOf("") }
     var hourText by remember(dreamSetting.sleepHour) { mutableStateOf(dreamSetting.sleepHour.toString()) }
     var minuteText by remember(dreamSetting.sleepMinute) { mutableStateOf(dreamSetting.sleepMinute.toString()) }
+    var justSaved by remember { mutableStateOf(false) }
 
     fun update(fn: (DreamSetting) -> DreamSetting) {
         vm.updateSettings(settings.copy(dreamSetting = fn(dreamSetting)))
@@ -65,6 +66,13 @@ fun DreamSettingPage(vm: SettingVM = koinViewModel()) {
     LaunchedEffect(dreamSetting.enabled, dreamSetting.sleepHour, dreamSetting.sleepMinute) {
         if (dreamSetting.enabled) {
             DreamScheduler.scheduleSleepCheck(context, dreamSetting.sleepHour, dreamSetting.sleepMinute)
+        }
+    }
+
+    LaunchedEffect(justSaved) {
+        if (justSaved) {
+            kotlinx.coroutines.delay(1500)
+            justSaved = false
         }
     }
 
@@ -128,11 +136,18 @@ fun DreamSettingPage(vm: SettingVM = koinViewModel()) {
                         trailingContent = {
                             TextButton(
                                 onClick = {
-                                    hourText.toIntOrNull()?.let { update { s -> s.copy(sleepHour = it.coerceIn(0, 23)) } }
-                                    minuteText.toIntOrNull()?.let { update { s -> s.copy(sleepMinute = it.coerceIn(0, 59)) } }
+                                    val h = hourText.toIntOrNull()
+                                    val m = minuteText.toIntOrNull()
+                                    update { s ->
+                                        s.copy(
+                                            sleepHour = h?.coerceIn(0, 23) ?: s.sleepHour,
+                                            sleepMinute = m?.coerceIn(0, 59) ?: s.sleepMinute,
+                                        )
+                                    }
+                                    justSaved = true
                                 }
                             ) {
-                                Text("保存")
+                                Text(if (justSaved) "已保存" else "保存")
                             }
                         }
                     )
