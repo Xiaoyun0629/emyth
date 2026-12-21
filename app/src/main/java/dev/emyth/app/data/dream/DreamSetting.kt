@@ -16,6 +16,9 @@ data class DreamSetting(
     // 入睡时间（24小时制，默认 0 点 = 午夜 12 点）
     val sleepHour: Int = 0,
     val sleepMinute: Int = 0,
+    // 起床时间（24小时制，默认 8 点自然醒）
+    val wakeHour: Int = 8,
+    val wakeMinute: Int = 0,
     // 入睡时间之后，多久没发消息（分钟）就询问机是否入睡
     val idleMinutes: Int = 30,
     // 普通消息吵醒的概率（百分比）

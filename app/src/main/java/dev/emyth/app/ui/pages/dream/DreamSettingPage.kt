@@ -60,6 +60,8 @@ fun DreamSettingPage(vm: SettingVM = koinViewModel()) {
     var newKeyword by remember { mutableStateOf("") }
     var hourText by remember(dreamSetting.sleepHour) { mutableStateOf(dreamSetting.sleepHour.toString()) }
     var minuteText by remember(dreamSetting.sleepMinute) { mutableStateOf(dreamSetting.sleepMinute.toString()) }
+    var wakeHourText by remember(dreamSetting.wakeHour) { mutableStateOf(dreamSetting.wakeHour.toString()) }
+    var wakeMinuteText by remember(dreamSetting.wakeMinute) { mutableStateOf(dreamSetting.wakeMinute.toString()) }
     var justSaved by remember { mutableStateOf(false) }
 
     fun update(fn: (DreamSetting) -> DreamSetting) {
@@ -109,6 +111,7 @@ fun DreamSettingPage(vm: SettingVM = koinViewModel()) {
                                     } else {
                                         DreamScheduler.cancel(context, 1001)
                                         DreamScheduler.cancel(context, 1002)
+                                        DreamScheduler.cancel(context, 1003)
                                     }
                                 },
                             )
@@ -154,6 +157,43 @@ fun DreamSettingPage(vm: SettingVM = koinViewModel()) {
                                 }
                             ) {
                                 Text(if (justSaved) "已保存" else "保存")
+                            }
+                        }
+                    )
+                    item(
+                        headlineContent = { Text("起床时间（24小时制）") },
+                        supportingContent = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(
+                                    value = wakeHourText,
+                                    onValueChange = { wakeHourText = it.filter { c -> c.isDigit() }.take(2) },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(" 时 ", modifier = Modifier.padding(horizontal = 4.dp))
+                                OutlinedTextField(
+                                    value = wakeMinuteText,
+                                    onValueChange = { wakeMinuteText = it.filter { c -> c.isDigit() }.take(2) },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(" 分", modifier = Modifier.padding(horizontal = 4.dp))
+                            }
+                        },
+                        trailingContent = {
+                            TextButton(
+                                onClick = {
+                                    val h = wakeHourText.toIntOrNull()
+                                    val m = wakeMinuteText.toIntOrNull()
+                                    update { s ->
+                                        s.copy(
+                                            wakeHour = h?.coerceIn(0, 23) ?: s.wakeHour,
+                                            wakeMinute = m?.coerceIn(0, 59) ?: s.wakeMinute,
+                                        )
+                                    }
+                                }
+                            ) {
+                                Text("保存")
                             }
                         }
                     )

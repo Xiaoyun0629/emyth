@@ -31,6 +31,7 @@ class DreamReceiver : BroadcastReceiver() {
                 when (intent.action) {
                     DreamScheduler.ACTION_CHECK_SLEEP -> checkSleep(context)
                     DreamScheduler.ACTION_DREAM -> doDream(context)
+                    DreamScheduler.ACTION_WAKE_UP -> wakeUp(context)
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "dream task failed", e)
@@ -84,6 +85,8 @@ class DreamReceiver : BroadcastReceiver() {
             Log.i(TAG, "进入梦乡")
             // 30 分钟后做第一个梦
             DreamScheduler.scheduleDream(context, 30 * 60_000L)
+            // 到起床时间自然醒
+            DreamScheduler.scheduleWakeUp(context, dreamSetting.wakeHour, dreamSetting.wakeMinute)
         } else {
             Log.i(TAG, "机选择不睡")
             // 不睡的话，过 30 分钟再问一次
@@ -100,10 +103,10 @@ class DreamReceiver : BroadcastReceiver() {
         if (!sleepState.asleep) return // 已经被吵醒了，不做梦
 
         val sleepMinutes = ((System.currentTimeMillis() - sleepState.sleptAt) / 60_000L).toInt()
-        // 睡满 8 小时自然醒
-        if (sleepMinutes >= 8 * 60) {
+        // 兜底：睡超 18 小时（起床闹钟失效的极端情况）强制醒
+        if (sleepMinutes >= 18 * 60) {
             store.update { it.copy(sleepState = SleepState()) }
-            Log.i(TAG, "睡够了，自然醒")
+            Log.i(TAG, "睡了太久，强制醒")
             return
         }
         if (sleepMinutes < 30) {
@@ -127,5 +130,15 @@ class DreamReceiver : BroadcastReceiver() {
 
         // 继续：每小时再做一个梦
         DreamScheduler.scheduleDream(context, 60 * 60_000L)
+    }
+
+    /** 起床时间到，自然醒 */
+    private suspend fun wakeUp(context: Context) {
+        val store = getKoin().get<SettingsStore>()
+        val settings = store.settingsFlow.first()
+        if (!settings.sleepState.asleep) return // 没睡着，不用醒
+        store.update { it.copy(sleepState = SleepState()) }
+        DreamScheduler.cancel(context, 1002) // 取消做梦闹钟
+        Log.i(TAG, "起床时间到，自然醒")
     }
 }

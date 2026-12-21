@@ -208,7 +208,6 @@ class SettingsStore(
 
         // 梦乡机制
         val DREAM_SETTING = stringPreferencesKey("dream_setting")
-        val SLEEP_STATE = stringPreferencesKey("sleep_state")
     }
 
     private val dataStore = context.settingsStore
@@ -354,9 +353,6 @@ class SettingsStore(
                 dreamSetting = preferences[DREAM_SETTING]?.let {
                     JsonInstant.decodeFromString(it)
                 } ?: DreamSetting(),
-                sleepState = preferences[SLEEP_STATE]?.let {
-                    JsonInstant.decodeFromString(it)
-                } ?: SleepState(),
             )
         }
         .map {
@@ -549,7 +545,6 @@ class SettingsStore(
             preferences[STICKER_ENABLED] = settings.stickerEnabled
             preferences[STICKERS] = JsonInstant.encodeToString(settings.stickers)
             preferences[DREAM_SETTING] = JsonInstant.encodeToString(settings.dreamSetting)
-            preferences[SLEEP_STATE] = JsonInstant.encodeToString(settings.sleepState)
         }
     }
 

@@ -19,6 +19,7 @@ import java.util.Calendar
 object DreamScheduler {
     const val ACTION_CHECK_SLEEP = "dev.emyth.app.dream.CHECK_SLEEP"
     const val ACTION_DREAM = "dev.emyth.app.dream.DREAM"
+    const val ACTION_WAKE_UP = "dev.emyth.app.dream.WAKE_UP"
 
     /** 调度入睡检查：在入睡时间后触发（如果已过则明天）。 */
     fun scheduleSleepCheck(context: Context, sleepHour: Int, sleepMinute: Int) {
@@ -44,6 +45,21 @@ object DreamScheduler {
     fun scheduleDream(context: Context, delayMillis: Long) {
         val target = System.currentTimeMillis() + delayMillis
         schedule(context, ACTION_DREAM, target, 1002)
+    }
+
+    /** 调度起床：在下一个起床时间点自然醒（今天已过则明天）。 */
+    fun scheduleWakeUp(context: Context, wakeHour: Int, wakeMinute: Int) {
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.HOUR_OF_DAY, wakeHour)
+        cal.set(Calendar.MINUTE, wakeMinute)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        var target = cal.timeInMillis
+        if (target <= System.currentTimeMillis()) {
+            // 今天的起床时间已过，调度到明天
+            target += 24 * 60 * 60_000L
+        }
+        schedule(context, ACTION_WAKE_UP, target, 1003)
     }
 
     fun cancel(context: Context, requestCode: Int) {

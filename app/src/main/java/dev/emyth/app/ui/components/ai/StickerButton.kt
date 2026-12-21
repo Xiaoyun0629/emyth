@@ -6,7 +6,9 @@
 
 package dev.emyth.app.ui.components.ai
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,7 +54,7 @@ import org.koin.compose.koinInject
 /**
  * 输入框旁的表情包按钮：点开弹出圆形表情包网格，点一个就发；底部可添加。
  */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun StickerButton(
     stickers: List<Sticker>,
@@ -89,6 +91,11 @@ fun StickerButton(
                     .padding(bottom = 24.dp),
             ) {
                 Text("表情包", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "点按发送，长按删除",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Spacer(Modifier.height(16.dp))
                 if (stickers.isEmpty()) {
                     Text(
@@ -112,10 +119,19 @@ fun StickerButton(
                                 modifier = Modifier
                                     .size(52.dp)
                                     .clip(CircleShape)
-                                    .clickable {
-                                        showSheet = false
-                                        onSend(sticker.url)
-                                    },
+                                    .combinedClickable(
+                                        onClick = {
+                                            showSheet = false
+                                            onSend(sticker.url)
+                                        },
+                                        onLongClick = {
+                                            scope.launch {
+                                                settingsStore.update { st ->
+                                                    st.copy(stickers = st.stickers.filter { it.url != sticker.url })
+                                                }
+                                            }
+                                        },
+                                    ),
                             )
                         }
                     }
@@ -133,7 +149,13 @@ fun StickerButton(
             onDismiss = { showAddDialog = false },
             onConfirm = { url, meaning, name ->
                 scope.launch {
-                    settingsStore.update { it.copy(stickers = it.stickers + Sticker(url = url, meaning = meaning, name = name)) }
+                    settingsStore.update { st ->
+                        if (st.stickers.any { it.url == url }) {
+                            st // 已存在，去重
+                        } else {
+                            st.copy(stickers = st.stickers + Sticker(url = url, meaning = meaning, name = name))
+                        }
+                    }
                 }
                 showAddDialog = false
             }
