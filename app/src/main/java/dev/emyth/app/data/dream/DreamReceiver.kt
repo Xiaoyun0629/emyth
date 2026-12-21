@@ -100,6 +100,12 @@ class DreamReceiver : BroadcastReceiver() {
         if (!sleepState.asleep) return // 已经被吵醒了，不做梦
 
         val sleepMinutes = ((System.currentTimeMillis() - sleepState.sleptAt) / 60_000L).toInt()
+        // 睡满 8 小时自然醒
+        if (sleepMinutes >= 8 * 60) {
+            store.update { it.copy(sleepState = SleepState()) }
+            Log.i(TAG, "睡够了，自然醒")
+            return
+        }
         if (sleepMinutes < 30) {
             // 还没睡满 30 分钟
             DreamScheduler.scheduleDream(context, (30 - sleepMinutes) * 60_000L)

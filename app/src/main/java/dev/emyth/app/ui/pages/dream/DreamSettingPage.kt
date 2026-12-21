@@ -37,8 +37,10 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.emyth.app.Screen
 import dev.emyth.app.data.dream.DreamSetting
 import dev.emyth.app.data.dream.DreamScheduler
+import dev.emyth.app.ui.context.LocalNavController
 import dev.emyth.app.ui.components.nav.BackButton
 import dev.emyth.app.ui.components.ui.CardGroup
 import dev.emyth.app.ui.pages.setting.SettingVM
@@ -53,6 +55,7 @@ fun DreamSettingPage(vm: SettingVM = koinViewModel()) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val dreamSetting = settings.dreamSetting
     val context = LocalContext.current
+    val navController = LocalNavController.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var newKeyword by remember { mutableStateOf("") }
     var hourText by remember(dreamSetting.sleepHour) { mutableStateOf(dreamSetting.sleepHour.toString()) }
@@ -103,6 +106,9 @@ fun DreamSettingPage(vm: SettingVM = koinViewModel()) {
                                     update { it.copy(enabled = checked) }
                                     if (checked) {
                                         DreamScheduler.scheduleSleepCheck(context, dreamSetting.sleepHour, dreamSetting.sleepMinute)
+                                    } else {
+                                        DreamScheduler.cancel(context, 1001)
+                                        DreamScheduler.cancel(context, 1002)
                                     }
                                 },
                             )
@@ -217,6 +223,20 @@ fun DreamSettingPage(vm: SettingVM = koinViewModel()) {
                                         Icon(HugeIcons.Add01, contentDescription = "添加")
                                     }
                                 }
+                            }
+                        },
+                    )
+                }
+            }
+
+            item {
+                CardGroup {
+                    item(
+                        headlineContent = { Text("梦境日志") },
+                        supportingContent = { Text("机做过的梦都记在这里") },
+                        trailingContent = {
+                            TextButton(onClick = { navController.navigate(Screen.DreamLog) }) {
+                                Text("查看")
                             }
                         },
                     )

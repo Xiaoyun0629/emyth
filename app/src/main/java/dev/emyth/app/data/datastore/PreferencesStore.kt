@@ -201,6 +201,14 @@ class SettingsStore(
         // 灵动岛（常驻药丸悬浮窗）
         val ISLAND_ENABLED = booleanPreferencesKey("island_enabled")
         val ISLAND_PULL_BACK_PROBABILITY = intPreferencesKey("island_pull_back_probability")
+
+        // 表情包
+        val STICKER_ENABLED = booleanPreferencesKey("sticker_enabled")
+        val STICKERS = stringPreferencesKey("stickers")
+
+        // 梦乡机制
+        val DREAM_SETTING = stringPreferencesKey("dream_setting")
+        val SLEEP_STATE = stringPreferencesKey("sleep_state")
     }
 
     private val dataStore = context.settingsStore
@@ -339,6 +347,16 @@ class SettingsStore(
                 forceConfirmToolCalls = preferences[FORCE_CONFIRM_TOOL_CALLS] != false,
                 workflowHeadlessBlockSensitive = preferences[WORKFLOW_HEADLESS_BLOCK_SENSITIVE] != false,
                 autoApproveAllTools = preferences[AUTO_APPROVE_ALL_TOOLS] == true,
+                stickerEnabled = preferences[STICKER_ENABLED] == true,
+                stickers = preferences[STICKERS]?.let {
+                    JsonInstant.decodeFromString(it)
+                } ?: emptyList(),
+                dreamSetting = preferences[DREAM_SETTING]?.let {
+                    JsonInstant.decodeFromString(it)
+                } ?: DreamSetting(),
+                sleepState = preferences[SLEEP_STATE]?.let {
+                    JsonInstant.decodeFromString(it)
+                } ?: SleepState(),
             )
         }
         .map {
@@ -528,6 +546,10 @@ class SettingsStore(
             preferences[FORCE_CONFIRM_TOOL_CALLS] = settings.forceConfirmToolCalls
             preferences[WORKFLOW_HEADLESS_BLOCK_SENSITIVE] = settings.workflowHeadlessBlockSensitive
             preferences[AUTO_APPROVE_ALL_TOOLS] = settings.autoApproveAllTools
+            preferences[STICKER_ENABLED] = settings.stickerEnabled
+            preferences[STICKERS] = JsonInstant.encodeToString(settings.stickers)
+            preferences[DREAM_SETTING] = JsonInstant.encodeToString(settings.dreamSetting)
+            preferences[SLEEP_STATE] = JsonInstant.encodeToString(settings.sleepState)
         }
     }
 
