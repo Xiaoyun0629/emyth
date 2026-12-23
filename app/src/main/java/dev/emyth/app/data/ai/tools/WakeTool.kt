@@ -168,19 +168,36 @@ fun createCancelWakeTool(context: Context): Tool = Tool(
         try {
             val store = getKoin().get<SettingsStore>()
             val wakes = store.settingsFlow.value.wakeSetting.scheduledWakes
-            val remaining = if (id != null) {
-                wakes.filterNot { it.id == id }
+            val toCancel = if (id != null) {
+                wakes.filter { it.id == id }
             } else if (note != null) {
-                wakes.filterNot { it.note.contains(note) }
+                wakes.filter { it.note.contains(note) }
             } else {
-                wakes
+                emptyList()
             }
-            val cancelled = wakes.size - remaining.size
+            val cancelIds = toCancel.map { it.id }.toSet()
+            val remaining = wakes.filterNot { it.id in cancelIds }
+
+            // 取消对应的 AlarmManager 闹钟（之前只删列表没取消闹钟，导致到点照样唤醒）
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            toCancel.forEach { wake ->
+                runCatching {
+                    val intent = Intent(context, ProactiveMessageReceiver::class.java).apply {
+                        action = ProactiveMessageService.ACTION_PROACTIVE_MESSAGE
+                    }
+                    val pendingIntent = PendingIntent.getBroadcast(
+                        context, wake.id.hashCode(), intent,
+                        PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+                    )
+                    pendingIntent?.let { alarmManager.cancel(it) }
+                }
+            }
+
             store.update { s -> s.copy(wakeSetting = s.wakeSetting.copy(scheduledWakes = remaining)) }
             listOf(UIMessagePart.Text(
                 buildJsonObject {
                     put("success", true)
-                    put("cancelled", cancelled)
+                    put("cancelled", toCancel.size)
                     put("remaining", remaining.size)
                 }.toString()
             ))
