@@ -54,6 +54,8 @@ fun createSleepNowTool(context: Context): Tool = Tool(
             val now = System.currentTimeMillis()
             store.update { it.copy(sleepState = SleepState(asleep = true, sleptAt = now)) }
             DreamScheduler.scheduleDream(context, 30 * 60_000L)
+            // 到起床时间自然醒
+            DreamScheduler.scheduleWakeUp(context, settings.dreamSetting.wakeHour, settings.dreamSetting.wakeMinute)
             listOf(UIMessagePart.Text(
                 buildJsonObject {
                     put("success", true)

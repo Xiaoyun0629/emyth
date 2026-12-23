@@ -139,6 +139,8 @@ class DreamReceiver : BroadcastReceiver() {
         if (!settings.sleepState.asleep) return // 没睡着，不用醒
         store.update { it.copy(sleepState = SleepState()) }
         DreamScheduler.cancel(context, 1002) // 取消做梦闹钟
+        // 自然醒后，重新调度今晚的入睡检查（今晚还能再睡）
+        DreamScheduler.scheduleSleepCheck(context, settings.dreamSetting.sleepHour, settings.dreamSetting.sleepMinute)
         Log.i(TAG, "起床时间到，自然醒")
     }
 }

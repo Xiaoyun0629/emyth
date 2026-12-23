@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.emyth.app.Screen
 import dev.emyth.app.data.dream.DreamSetting
 import dev.emyth.app.data.dream.DreamScheduler
+import dev.emyth.app.data.dream.SleepState
 import dev.emyth.app.ui.context.LocalNavController
 import dev.emyth.app.ui.components.nav.BackButton
 import dev.emyth.app.ui.components.ui.CardGroup
@@ -109,6 +110,8 @@ fun DreamSettingPage(vm: SettingVM = koinViewModel()) {
                                     if (checked) {
                                         DreamScheduler.scheduleSleepCheck(context, dreamSetting.sleepHour, dreamSetting.sleepMinute)
                                     } else {
+                                        // 关闭梦乡：同时重置睡眠状态（醒），避免再次开启时卡在睡着
+                                        vm.updateSettings(settings.copy(sleepState = SleepState()))
                                         DreamScheduler.cancel(context, 1001)
                                         DreamScheduler.cancel(context, 1002)
                                         DreamScheduler.cancel(context, 1003)
