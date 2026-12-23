@@ -20,8 +20,6 @@ import me.rerere.ai.core.InputSchema
 import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessagePart
 import dev.emyth.app.data.model.AssistantMemory
-import dev.emyth.app.utils.toLocalString
-import java.time.LocalDate
 
 fun buildMemoryTools(
     json: Json,
@@ -41,7 +39,6 @@ fun buildMemoryTools(
             Do not store sensitive information (e.g., ethnicity, religion, sexual orientation, political views, sex life, criminal records).
             You may store: preferred name, preferences, plans, work-related notes, chat style preferences, first chat time, etc.
             Do not show memory content directly in the conversation unless the user explicitly asks.
-            Today is ${LocalDate.now().toLocalString(true)}.
             Similar memories should be merged; prefer updating existing records.
 
             Examples:
