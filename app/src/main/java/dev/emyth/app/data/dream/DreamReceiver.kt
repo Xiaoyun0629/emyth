@@ -6,10 +6,14 @@
 
 package dev.emyth.app.data.dream
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -120,6 +124,9 @@ class DreamReceiver : BroadcastReceiver() {
         if (dream != null) {
             DreamLogStore.addDream(context, dream)
             Log.i(TAG, "做了一个梦（睡了 ${sleepMinutes} 分钟）")
+            // 梦境通知：半梦半醒的一句话
+            val dreamBody = if (dream.trail.isNotBlank()) "醒来只记得：${dream.trail}" else dream.content.take(50)
+            postDreamNotification(context, "我做了个梦", dreamBody)
             if (dream.nightmare) {
                 // 噩梦 / 重梦：惊醒，不再继续睡
                 store.update { it.copy(sleepState = SleepState()) }
@@ -142,5 +149,33 @@ class DreamReceiver : BroadcastReceiver() {
         // 自然醒后，重新调度今晚的入睡检查（今晚还能再睡）
         DreamScheduler.scheduleSleepCheck(context, settings.dreamSetting.sleepHour, settings.dreamSetting.sleepMinute)
         Log.i(TAG, "起床时间到，自然醒")
+    }
+
+    /** 发一条梦境通知（参考心潮：半梦半醒的一句话，第一人称） */
+    private fun postDreamNotification(context: Context, title: String, body: String) {
+        runCatching {
+            val manager = NotificationManagerCompat.from(context)
+            if (!manager.areNotificationsEnabled()) return
+            val nm = context.getSystemService(NotificationManager::class.java)
+            if (nm != null && nm.getNotificationChannel(DREAM_CHANNEL_ID) == null) {
+                nm.createNotificationChannel(
+                    NotificationChannel(DREAM_CHANNEL_ID, "梦乡", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                        description = "机做过的梦"
+                    }
+                )
+            }
+            val notification = NotificationCompat.Builder(context, DREAM_CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .build()
+            manager.notify((System.currentTimeMillis() / 1000).toInt(), notification)
+        }.onFailure { Log.w(TAG, "发梦境通知失败", it) }
+    }
+
+    companion object {
+        private const val DREAM_CHANNEL_ID = "rikkahub_dream"
     }
 }
