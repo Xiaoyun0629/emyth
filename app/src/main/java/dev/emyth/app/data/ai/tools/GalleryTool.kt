@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -263,7 +264,7 @@ private fun addToAlbum(context: Context, album: String, image: String): List<UIM
         // 生成目标文件名（用源文件名或时间戳）
         val baseName = image.substringAfterLast('/').substringAfterLast('\\').ifBlank { "img_${System.currentTimeMillis()}" }
         val mime = guessMime(baseName)
-        val displayName = if (baseName.contains('.')) baseName else "$baseName.$mimeExt(mime)"
+        val displayName = if (baseName.contains('.')) baseName else "$baseName.${mimeExt(mime)}"
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
