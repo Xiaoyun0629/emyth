@@ -344,6 +344,23 @@ private fun AssistantLocalToolContent(
                 }
             )
             item(
+                headlineContent = { Text("相册") },
+                supportingContent = { Text("让 AI 列出相册、翻相册图片、创建相册、把图片放进相册") },
+                trailingContent = {
+                    Switch(
+                        checked = assistant.localTools.contains(LocalToolOption.Gallery),
+                        onCheckedChange = {
+                            val newLocalTools = if (it) {
+                                assistant.localTools + LocalToolOption.Gallery
+                            } else {
+                                assistant.localTools - LocalToolOption.Gallery
+                            }
+                            onUpdate(assistant.copy(localTools = newLocalTools))
+                        }
+                    )
+                }
+            )
+            item(
                 headlineContent = { Text("生图") },
                 supportingContent = {
                     Column {
