@@ -548,14 +548,20 @@ private fun HtmlCodeBlock(element: Element) {
         ?: "plaintext"
     val code = codeElement?.wholeText()?.trimEnd('\n') ?: element.wholeText().trimEnd('\n')
 
-    HighlightCodeBlock(
-        code = code,
-        language = language,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 4.dp),
-        completeCodeBlock = true,
-    )
+    Column {
+        HighlightCodeBlock(
+            code = code,
+            language = language,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 4.dp),
+            completeCodeBlock = true,
+        )
+        // HTML 代码块额外提供可交互的卡片预览
+        if (language == "html" || language == "htm") {
+            HtmlPreviewCard(html = code)
+        }
+    }
 }
 
 @Composable
