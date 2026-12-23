@@ -218,13 +218,6 @@ sealed class LocalToolOption {
     @SerialName("deepseek_search")
     data object DeepSeekSearch : LocalToolOption()
 
-    /**
-     * 相册管理. 开启后注册 gallery 工具, AI 可列出相册、翻相册图片、创建相册、把图片放进相册.
-     */
-    @Serializable
-    @SerialName("gallery")
-    data object Gallery : LocalToolOption()
-
 }
  
 class LocalTools(
@@ -1925,9 +1918,6 @@ class LocalTools(
         }
         if (options.contains(LocalToolOption.MessageQuote) && conversationId != null) {
             tools.add(createQuoteMessageTool(conversationId))
-        }
-        if (options.contains(LocalToolOption.Gallery)) {
-            tools.add(createGalleryTool(context))
         }
         if (options.contains(LocalToolOption.Ssh)) {
             tools.add(dev.emyth.app.data.ai.tools.local.sshExecTool(context))

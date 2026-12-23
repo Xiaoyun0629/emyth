@@ -1055,6 +1055,23 @@ fun SettingSystemToolsPage(vm: SettingVM = koinViewModel()) {
             }
 
 
+            // 相册（列相册、翻相册、建相册、放图进相册）
+            item {
+            CardGroup(title = { Text("相册") }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                item(
+                    headlineContent = { Text("启用相册工具") },
+                    supportingContent = { Text("让 AI 翻看和管理手机相册：列出相册、翻看某相册的图片、创建相册、把图片归类放进相册。走系统相册，你相册 App 里看到的图机也能看到") },
+                    trailingContent = {
+                        Switch(
+                            checked = systemToolsSetting.galleryEnabled,
+                            onCheckedChange = { enabled -> updateSystemToolsSetting(systemToolsSetting.copy(galleryEnabled = enabled)) }
+                        )
+                    }
+                )
+            }
+            }
+
+
             // 手电筒
             item {
             CardGroup(title = { Text("手电筒") }, modifier = Modifier.padding(horizontal = 8.dp)) {

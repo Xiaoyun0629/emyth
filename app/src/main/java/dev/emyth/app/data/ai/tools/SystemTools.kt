@@ -67,6 +67,7 @@ sealed class SystemToolOption {
     @Serializable @SerialName("fingerprint") data object Fingerprint : SystemToolOption()
     @Serializable @SerialName("pull_back") data object PullBack : SystemToolOption()
     @Serializable @SerialName("screen_capture") data object ScreenCapture : SystemToolOption()
+    @Serializable @SerialName("gallery") data object Gallery : SystemToolOption()
 }
 
 class SystemTools(private val context: Context, private val settings: Settings) {
@@ -401,6 +402,7 @@ class SystemTools(private val context: Context, private val settings: Settings) 
     private val unlockChatTool by lazy { createUnlockChatTool() }
     private val sleepNowTool by lazy { createSleepNowTool(context) }
     private val setDreamScheduleTool by lazy { createSetDreamScheduleTool(context) }
+    private val galleryTool by lazy { createGalleryTool(context) }
     private val sendStickerTool by lazy { createSendStickerTool() }
     private val taskTool by lazy { createTaskTool(context) }
     private val taskStatusTool by lazy { createTaskStatusTool() }
@@ -598,6 +600,7 @@ class SystemTools(private val context: Context, private val settings: Settings) 
         }
         if (SystemToolOption.Fingerprint in enabledTools) tools.add(fingerprintTool)
         if (SystemToolOption.ScreenCapture in enabledTools) { tools.add(readScreenTool); tools.add(readScreenBoxesTool) }
+        if (SystemToolOption.Gallery in enabledTools) tools.add(galleryTool)
         if (settings.dreamSetting.enabled) {
             tools.add(sleepNowTool)
             tools.add(setDreamScheduleTool)

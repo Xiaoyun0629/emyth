@@ -105,6 +105,9 @@ data class SystemToolsSetting(
 
     // 看屏：MediaProjection 录屏截图 + 视觉模型理解，用于「看见」做了无障碍屏蔽的界面
     val screenCaptureEnabled: Boolean = false,
+
+    // 相册：列出相册、翻相册图片、创建相册、把图片放进相册
+    val galleryEnabled: Boolean = false,
 ) {
     fun getEnabledOptions(): Set<dev.emyth.app.data.ai.tools.SystemToolOption> {
         val options = mutableSetOf<dev.emyth.app.data.ai.tools.SystemToolOption>()
@@ -140,6 +143,7 @@ data class SystemToolsSetting(
         if (taskEnabled) options.add(dev.emyth.app.data.ai.tools.SystemToolOption.Task)
         if (wakeEnabled) options.add(dev.emyth.app.data.ai.tools.SystemToolOption.Wake)
         if (screenCaptureEnabled) options.add(dev.emyth.app.data.ai.tools.SystemToolOption.ScreenCapture)
+        if (galleryEnabled) options.add(dev.emyth.app.data.ai.tools.SystemToolOption.Gallery)
         return options
     }
 }
