@@ -31,8 +31,8 @@ import java.io.File
  * 相册管理工具：列相册、翻相册图片、创建相册、把图片放进相册。
  */
 fun createGalleryTool(context: Context): Tool = Tool(
-    name = "相册",
-    description = "相册：管理手机相册，机可以翻看和整理照片。action=list 列出所有相册；action=browse 翻看某相册的图片（分页，按时间倒序）；action=create 创建相册；action=add 把一张图片放进指定相册。",
+    name = "album",
+    description = "管理手机相册，机可以翻看和整理照片。action=list 列出所有相册；action=browse 翻看某相册的图片（分页，按时间倒序）；action=create 创建相册；action=add 把一张图片放进指定相册。",
     parameters = {
         InputSchema.Obj(
             properties = buildJsonObject {
