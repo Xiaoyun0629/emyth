@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Emyth
  * 衍生自 RikkaHub (https://github.com/rikkahub/rikkahub)，原作者 RE
  * 本项目基于 GNU AGPL v3 开源，详见根目录 LICENSE 文件
@@ -130,33 +130,33 @@ class ProactiveMessageService : KoinComponent {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                // Android 12+ needs canScheduleExactAlarms() check
+            // 优先用 setAlarmClock（系统闹钟级）：后台/Doze 也能准点触发，
+            // 且触发 receiver 时豁免「后台启动前台服务」的限制（Android 12+ 关键）。
+            val scheduledByAlarmClock = try {
+                val showIntent = PendingIntent.getActivity(
+                    context, 0, Intent(context, RouteActivity::class.java),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(triggerTime, showIntent), pendingIntent)
+                true
+            } catch (e: Exception) {
+                Log.w(TAG, "setAlarmClock failed, fallback to exact/inexact alarm", e)
+                false
+            }
+
+            if (!scheduledByAlarmClock) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     if (alarmManager.canScheduleExactAlarms()) {
-                        alarmManager.setExactAndAllowWhileIdle(
-                            AlarmManager.RTC_WAKEUP,
-                            triggerTime,
-                            pendingIntent
-                        )
+                        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
                     } else {
-                        // Fallback: use inexact alarm if exact alarm permission not granted
-                        alarmManager.setAndAllowWhileIdle(
-                            AlarmManager.RTC_WAKEUP,
-                            triggerTime,
-                            pendingIntent
-                        )
+                        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
                         Log.w(TAG, "Exact alarm permission not granted, using inexact alarm")
                     }
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
                 } else {
-                    alarmManager.setExactAndAllowWhileIdle(
-                        AlarmManager.RTC_WAKEUP,
-                        triggerTime,
-                        pendingIntent
-                    )
+                    alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
                 }
-            } else {
-                alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
             }
 
             Log.d(TAG, "Scheduled proactive message in $delayMinutes minutes, trigger at ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(triggerTime))}")
@@ -298,7 +298,11 @@ class ProactiveMessageReceiver : BroadcastReceiver() {
                 if (note != null) {
                     serviceIntent.putExtra("scheduled_wake_note", note)
                 }
-                context.startForegroundService(serviceIntent)
+                try {
+                    context.startForegroundService(serviceIntent)
+                } catch (e: Exception) {
+                    Log.e(ProactiveMessageService.TAG, "startForegroundService failed (background restriction?)", e)
+                }
             }
             Intent.ACTION_BOOT_COMPLETED -> {
                 Log.d(ProactiveMessageService.TAG, "Boot completed, rescheduling proactive message")

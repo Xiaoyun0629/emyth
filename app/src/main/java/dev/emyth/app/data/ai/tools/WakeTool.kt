@@ -25,6 +25,7 @@ import me.rerere.ai.core.Tool
 import me.rerere.ai.ui.UIMessagePart
 import dev.emyth.app.data.datastore.ScheduledWake
 import dev.emyth.app.data.datastore.SettingsStore
+import dev.emyth.app.RouteActivity
 import dev.emyth.app.data.service.ProactiveMessageService
 import dev.emyth.app.data.service.ProactiveMessageReceiver
 import org.koin.java.KoinJavaComponent.getKoin
@@ -79,14 +80,27 @@ fun createScheduleWakeTool(context: Context): Tool = Tool(
                     context, id.hashCode(), intent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    if (alarmManager.canScheduleExactAlarms()) {
-                        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+                val scheduledByAlarmClock = try {
+                    val showIntent = PendingIntent.getActivity(
+                        context, 0, Intent(context, RouteActivity::class.java),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, showIntent), pendingIntent)
+                    true
+                } catch (e: Exception) {
+                    android.util.Log.w("WakeTool", "setAlarmClock failed, fallback", e)
+                    false
+                }
+                if (!scheduledByAlarmClock) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        if (alarmManager.canScheduleExactAlarms()) {
+                            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+                        } else {
+                            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+                        }
                     } else {
-                        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+                        alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
                     }
-                } else {
-                    alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
                 }
             } catch (e: Exception) {
                 android.util.Log.w("WakeTool", "AlarmManager 设置失败", e)
