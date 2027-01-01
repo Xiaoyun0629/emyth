@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Emyth
  * 衍生自 RikkaHub (https://github.com/rikkahub/rikkahub)，原作者 RE
  * 本项目基于 GNU AGPL v3 开源，详见根目录 LICENSE 文件
@@ -35,6 +35,10 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 private const val TAG = "WebDavSync"
+
+// 工作区文件根目录（位于 filesDir 下），备份时只打包各 workspace 的 files/ 目录，
+// 跳过 linux/（Rootfs，可重装）与 tmp/（临时）。
+private const val WORKSPACES_DIR = "workspaces"
 
 class WebDavSync(
     private val settingsStore: SettingsStore,
@@ -245,6 +249,28 @@ class WebDavSync(
                     }
                 }
             }
+
+            // Backup workspace files (files/ only, skip linux rootfs & tmp)
+            if (config.items.contains(WebDavConfig.BackupItem.WORKSPACE)) {
+                val workspacesRoot = File(context.filesDir, WORKSPACES_DIR)
+                if (workspacesRoot.exists() && workspacesRoot.isDirectory) {
+                    workspacesRoot.listFiles()?.forEach { wsDir ->
+                        if (!wsDir.isDirectory) return@forEach
+                        val filesDir = File(wsDir, "files")
+                        if (filesDir.exists() && filesDir.isDirectory) {
+                            Log.i(TAG, "prepareBackupFile: Backing up workspace ${wsDir.name} files")
+                            addDirectoryToZip(
+                                zipOut = zipOut,
+                                rootDir = filesDir,
+                                currentDir = filesDir,
+                                entryPrefix = "${WORKSPACES_DIR}/${wsDir.name}/files/",
+                            )
+                        }
+                    }
+                } else {
+                    Log.w(TAG, "prepareBackupFile: Workspaces folder does not exist")
+                }
+            }
         }
 
         Log.i(
@@ -354,6 +380,10 @@ class WebDavSync(
                                 zipEntry.name.startsWith("${FileFolders.SKILLS}/")
                             ) {
                                 restoreSkillEntry(zipIn, zipEntry.name)
+                            } else if (config.items.contains(WebDavConfig.BackupItem.WORKSPACE) &&
+                                zipEntry.name.startsWith("${WORKSPACES_DIR}/")
+                            ) {
+                                restoreWorkspaceEntry(zipIn, zipEntry.name)
                             } else if (includePlugins && zipEntry.name == "plugin_settings.json") {
                                 try {
                                     val pluginSettingsJson = zipIn.readBytes().toString(Charsets.UTF_8)
@@ -462,6 +492,26 @@ class WebDavSync(
         } catch (e: Exception) {
             Log.e(TAG, "restoreFromBackupFile: Failed to restore skill file $entryName", e)
             throw Exception("Failed to restore skill file $entryName: ${e.message}")
+        }
+    }
+
+    private fun restoreWorkspaceEntry(zipIn: ZipInputStream, entryName: String) {
+        val rel = entryName.substringAfter("${WORKSPACES_DIR}/")
+        // 防 zip slip：拒绝空路径或含 .. 的路径
+        if (rel.isBlank() || rel.split('/').any { it == ".." }) {
+            Log.w(TAG, "restoreFromBackupFile: Invalid workspace entry $entryName")
+            return
+        }
+        val targetFile = File(File(context.filesDir, WORKSPACES_DIR), rel)
+        targetFile.parentFile?.mkdirs()
+        try {
+            FileOutputStream(targetFile).use { outputStream ->
+                zipIn.copyTo(outputStream)
+            }
+            Log.i(TAG, "restoreFromBackupFile: Restored workspace file $entryName (${targetFile.length()} bytes)")
+        } catch (e: Exception) {
+            Log.e(TAG, "restoreFromBackupFile: Failed to restore workspace file $entryName", e)
+            throw Exception("Failed to restore workspace file $entryName: ${e.message}")
         }
     }
 

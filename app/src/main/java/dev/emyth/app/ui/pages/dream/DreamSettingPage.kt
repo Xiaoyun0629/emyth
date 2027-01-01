@@ -115,6 +115,7 @@ fun DreamSettingPage(vm: SettingVM = koinViewModel()) {
                                         DreamScheduler.cancel(context, 1001)
                                         DreamScheduler.cancel(context, 1002)
                                         DreamScheduler.cancel(context, 1003)
+                                        DreamScheduler.cancel(context, 1004)
                                     }
                                 },
                             )

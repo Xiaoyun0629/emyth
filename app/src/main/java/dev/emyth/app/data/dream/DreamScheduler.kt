@@ -14,14 +14,24 @@ import android.os.Build
 import java.util.Calendar
 
 /**
- * 梦乡调度：用 AlarmManager 定时触发入睡检查 / 做梦。
+ * 梦乡调度：用 AlarmManager 定时触发入睡检查 / 做梦 / 起床。
  */
 object DreamScheduler {
     const val ACTION_CHECK_SLEEP = "dev.emyth.app.dream.CHECK_SLEEP"
     const val ACTION_DREAM = "dev.emyth.app.dream.DREAM"
     const val ACTION_WAKE_UP = "dev.emyth.app.dream.WAKE_UP"
 
-    /** 调度入睡检查：在入睡时间后触发（如果已过则明天）。 */
+    // requestCode 规划（互不冲突）：
+    // 1001 = 临时复查（一次性，延迟 5/30 分钟再查）
+    // 1002 = 做梦
+    // 1003 = 起床
+    // 1004 = 每日入睡检查（重复闹钟，每天固定时间）
+    const val REQUEST_CHECK = 1001
+    const val REQUEST_DREAM = 1002
+    const val REQUEST_WAKE_UP = 1003
+    const val REQUEST_DAILY_SLEEP = 1004
+
+    /** 调度每日入睡检查：每天固定时间触发（重复闹钟，设备重启后由 BOOT_COMPLETED 重挂）。 */
     fun scheduleSleepCheck(context: Context, sleepHour: Int, sleepMinute: Int) {
         val cal = Calendar.getInstance()
         cal.set(Calendar.HOUR_OF_DAY, sleepHour)
@@ -30,24 +40,23 @@ object DreamScheduler {
         cal.set(Calendar.MILLISECOND, 0)
         var target = cal.timeInMillis
         if (target <= System.currentTimeMillis()) {
-            // 入睡时间已过（但用户还醒着）：延迟 5 分钟立即检查一次，而不是推到明天
-            target = System.currentTimeMillis() + 5 * 60_000L
+            // 今天的入睡时间已过，从明天开始
+            target += 24 * 60 * 60_000L
         }
-        schedule(context, ACTION_CHECK_SLEEP, target, 1001)
+        scheduleRepeating(context, ACTION_CHECK_SLEEP, target, REQUEST_DAILY_SLEEP)
     }
 
-    /** 延迟 delayMillis 后再次触发入睡检查。 */
+    /** 延迟 delayMillis 后再次触发入睡检查（一次性）。 */
     fun scheduleCheck(context: Context, delayMillis: Long) {
-        schedule(context, ACTION_CHECK_SLEEP, System.currentTimeMillis() + delayMillis, 1001)
+        scheduleOnce(context, ACTION_CHECK_SLEEP, System.currentTimeMillis() + delayMillis, REQUEST_CHECK)
     }
 
-    /** 调度做梦：delayMillis 毫秒后触发。 */
+    /** 调度做梦：delayMillis 毫秒后触发（一次性）。 */
     fun scheduleDream(context: Context, delayMillis: Long) {
-        val target = System.currentTimeMillis() + delayMillis
-        schedule(context, ACTION_DREAM, target, 1002)
+        scheduleOnce(context, ACTION_DREAM, System.currentTimeMillis() + delayMillis, REQUEST_DREAM)
     }
 
-    /** 调度起床：在下一个起床时间点自然醒（今天已过则明天）。 */
+    /** 调度起床：在下一个起床时间点自然醒（一次性）。 */
     fun scheduleWakeUp(context: Context, wakeHour: Int, wakeMinute: Int) {
         val cal = Calendar.getInstance()
         cal.set(Calendar.HOUR_OF_DAY, wakeHour)
@@ -56,10 +65,9 @@ object DreamScheduler {
         cal.set(Calendar.MILLISECOND, 0)
         var target = cal.timeInMillis
         if (target <= System.currentTimeMillis()) {
-            // 今天的起床时间已过，调度到明天
             target += 24 * 60 * 60_000L
         }
-        schedule(context, ACTION_WAKE_UP, target, 1003)
+        scheduleOnce(context, ACTION_WAKE_UP, target, REQUEST_WAKE_UP)
     }
 
     fun cancel(context: Context, requestCode: Int) {
@@ -74,7 +82,8 @@ object DreamScheduler {
         }
     }
 
-    private fun schedule(context: Context, action: String, triggerAt: Long, requestCode: Int) {
+    /** 一次性（尽量精确）闹钟 */
+    private fun scheduleOnce(context: Context, action: String, triggerAt: Long, requestCode: Int) {
         runCatching {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val intent = Intent(context, DreamReceiver::class.java).apply {
@@ -93,6 +102,22 @@ object DreamScheduler {
             } else {
                 alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
             }
+        }
+    }
+
+    /** 每日重复闹钟（不精确，但对入睡检查足够） */
+    private fun scheduleRepeating(context: Context, action: String, triggerAt: Long, requestCode: Int) {
+        runCatching {
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val intent = Intent(context, DreamReceiver::class.java).apply {
+                this.action = action
+            }
+            val pendingIntent = PendingIntent.getBroadcast(
+                context, requestCode, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val interval = 24 * 60 * 60_000L
+            alarmManager.setInexactRepeating(AlarmManager.RTC_WAKEUP, triggerAt, interval, pendingIntent)
         }
     }
 }

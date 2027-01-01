@@ -36,6 +36,7 @@ class DreamReceiver : BroadcastReceiver() {
                     DreamScheduler.ACTION_CHECK_SLEEP -> checkSleep(context)
                     DreamScheduler.ACTION_DREAM -> doDream(context)
                     DreamScheduler.ACTION_WAKE_UP -> wakeUp(context)
+                    Intent.ACTION_BOOT_COMPLETED -> onBoot(context)
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "dream task failed", e)
@@ -70,6 +71,9 @@ class DreamReceiver : BroadcastReceiver() {
         val dreamSetting = settings.dreamSetting
         if (!dreamSetting.enabled) return
         if (settings.sleepState.asleep) return // 已经睡着了
+
+        // 取消临时复查闹钟残留（每日检查由 1004 重复闹钟驱动）
+        DreamScheduler.cancel(context, DreamScheduler.REQUEST_CHECK)
 
         // 检查是否已经 idle（多久没消息）
         val lastMsg = getLastMessageTimeMs()
@@ -133,6 +137,18 @@ class DreamReceiver : BroadcastReceiver() {
                 Log.i(TAG, "噩梦惊醒")
                 return
             }
+        } else {
+            // 模型调用失败 / 无 provider / 网络问题：写一条占位梦，保证日志有记录
+            val fallback = Dream(
+                id = java.util.UUID.randomUUID().toString(),
+                content = "梦见了一片雾，什么也没能看清。",
+                createdAt = System.currentTimeMillis(),
+                sleepMinutes = sleepMinutes,
+                trail = "一片模糊",
+                nightmare = false,
+            )
+            DreamLogStore.addDream(context, fallback)
+            Log.w(TAG, "做梦失败（模型未返回），写入占位梦")
         }
 
         // 继续：每小时再做一个梦
@@ -143,12 +159,24 @@ class DreamReceiver : BroadcastReceiver() {
     private suspend fun wakeUp(context: Context) {
         val store = getKoin().get<SettingsStore>()
         val settings = store.settingsFlow.first()
-        if (!settings.sleepState.asleep) return // 没睡着，不用醒
-        store.update { it.copy(sleepState = SleepState()) }
-        DreamScheduler.cancel(context, 1002) // 取消做梦闹钟
-        // 自然醒后，重新调度今晚的入睡检查（今晚还能再睡）
-        DreamScheduler.scheduleSleepCheck(context, settings.dreamSetting.sleepHour, settings.dreamSetting.sleepMinute)
+        // 无论当前是否还睡着，都取消做梦闹钟并重置睡眠状态。
+        // 每晚的入睡检查由 1004 每日重复闹钟保证，不依赖这里重挂。
+        DreamScheduler.cancel(context, DreamScheduler.REQUEST_DREAM)
+        if (settings.sleepState.asleep) {
+            store.update { it.copy(sleepState = SleepState()) }
+        }
         Log.i(TAG, "起床时间到，自然醒")
+    }
+
+    /** 设备重启后，重新挂每日入睡检查 */
+    private suspend fun onBoot(context: Context) {
+        val store = getKoin().get<SettingsStore>()
+        val settings = store.settingsFlow.first()
+        val dreamSetting = settings.dreamSetting
+        if (dreamSetting.enabled) {
+            DreamScheduler.scheduleSleepCheck(context, dreamSetting.sleepHour, dreamSetting.sleepMinute)
+            Log.i(TAG, "设备重启，重挂每日入睡检查")
+        }
     }
 
     /** 发一条梦境通知（参考心潮：半梦半醒的一句话，第一人称） */

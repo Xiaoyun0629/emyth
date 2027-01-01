@@ -225,10 +225,11 @@
 
     <receiver
       android:name=".data.dream.DreamReceiver"
-      android:exported="false">
+      android:exported="true">
       <intent-filter>
         <action android:name="dev.emyth.app.dream.CHECK_SLEEP" />
         <action android:name="dev.emyth.app.dream.DREAM" />
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
       </intent-filter>
     </receiver>
 
